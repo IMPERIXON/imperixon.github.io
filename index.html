@@ -126,20 +126,28 @@ function resumenDevol(pl,txt){let R=$('dvRes');if(!R){R=el('div','card');R.id='d
  const sec=(t,o)=>{const e=Object.entries(o);if(!e.length)return;R.append(el('div','c',t));e.sort((a,b)=>b[1]-a[1]).forEach(([p,q])=>R.append(el('div','p',p+' × '+q)))};
  sec('✓ Sirven (se suman al inventario)',pl.ok);sec('✗ Dañados (no se suman)',pl.mal);sec('⚠️ Sin fila en INVENTARIO (súmalos a mano)',pl.sin);
  if(pl.noenc.length)R.append(el('div','p','⚠️ No están en SALIDA: '+pl.noenc.join(', ')));if(pl.dup.length)R.append(el('div','p','Ya estaban registradas (se saltaron): '+pl.dup.join(', ')))}
-$('all').onclick=async()=>{D=D.map(x=>({...x,r:true}));save();
- const her=D.filter(x=>herQ(x.c)&&!x.kc);if(her.length){$('msg').textContent='Antes de registrar, revisa la caja de HER LOSS en: '+her.map(x=>x.c).join(', ');return}
- const X=window.XLD;if(!X||!window.ADPmanda){$('msg').textContent='Espera a que arriba diga "✓ Excel en vivo" y vuelve a tocar.';return}
+const PDV=['Revisar caja de HER LOSS','Leer el Excel','Calcular qué sirve y qué viene dañado','Enviar a la computadora','Registrar en DEVOLUCIONES','Sumar al INVENTARIO lo que sirve','Guardar en el historial'];
+function pasosD(P){let K=document.getElementById('dvPasos');if(!K){K=el('div','card');K.id='dvPasos';$('msg').after(K)}K.innerHTML='';PDV.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');const tt=el('div','t');tt.append(el('span',null,(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t),el('b',null,s.x||''));r.append(tt);K.append(r)})}
+$('all').onclick=async()=>{D=D.map(x=>({...x,r:true}));save();const P=[{e:'run'},{},{},{},{},{},{}];pasosD(P);
+ const her=D.filter(x=>herQ(x.c)&&!x.kc);if(her.length){P[0]={e:'err',x:'falta revisar: '+her.map(x=>x.c).join(', ')};pasosD(P);$('msg').textContent='Antes de registrar, revisa la caja de HER LOSS en: '+her.map(x=>x.c).join(', ');return}
+ P[0]={e:'ok',x:D.some(x=>herQ(x.c))?'revisadas':'no hay HER LOSS'};P[1]={e:'run'};pasosD(P);
+ const X=window.XLD;if(!X||!window.ADPmanda){P[1]={e:'err',x:'aún no se lee'};pasosD(P);$('msg').textContent='Espera a que arriba diga "✓ Excel en vivo" y vuelve a tocar.';return}
+ P[1]={e:'ok',x:'en vivo'};pasosD(P);
  if(!D.length){$('msg').textContent='El lote está vacío';return}
  const old=EO?(H.find(h=>h.f===EO)||{}).D:null;let pl,rep=[];
  if(old){const Xp=Object.assign({},X,{dev:new Set()});const pn=planDevol(D,Xp),po=planDevol(old,Xp);const reg=c=>X.dev.has(c);rep=[...new Set(old.map(x=>x.c).concat(D.map(x=>x.c)))].filter(reg);pl=pn;pl.inv=pn.inv.concat(po.inv.filter(e=>reg(e[0])).map(e=>[e[0],e[1],-e[2]]));pl.dup=[]}
  else pl=planDevol(D,X);
+ const sum=o=>Object.values(o).reduce((s,x)=>s+x,0);P[2]={e:'ok',x:sum(pl.ok)+' sirven · '+sum(pl.mal)+' dañados'+(pl.dup.length?' · '+pl.dup.length+' ya estaban':'')};pasosD(P);
  enviar().catch(()=>{});
- if(!pl.filas.length&&!rep.length){guardarHist();resumenDevol(pl,'Nada nuevo que registrar');$('msg').textContent='✓ Todas esas guías ya estaban en DEVOLUCIONES';return}
+ if(!pl.filas.length&&!rep.length){guardarHist();resumenDevol(pl,'Nada nuevo que registrar');P[3]={e:'ok',x:'nada nuevo'};P[4]={e:'ok',x:'ya estaban todas'};P[5]={e:'ok',x:'nada que sumar'};P[6]={e:'ok'};pasosD(P);$('msg').textContent='✓ Todas esas guías ya estaban en DEVOLUCIONES';return}
  const job='xl_devol_'+Date.now().toString(36);$('msg').textContent=(rep.length?'Corrigiendo el lote en el Excel (':'Registrando ')+pl.filas.length+' guías'+(rep.length?')…':' en el Excel…');resumenDevol(pl,'Lote de '+pl.filas.length+' guías');
- try{const a=await window.ADPmanda(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:rep})),job,'xl:'+job,240000);
-  guardarHist();if(a){const r=a.split(':').slice(2).join(':');$('msg').textContent=(/ERROR/.test(r)?'⚠️ Excel: ':'✓ Excel: ')+r;if(!/ERROR/.test(r))pl.filas.forEach(f=>X.dev.add(f[0]))}
-  else $('msg').textContent='Enviado. Se registra en el Excel cuando la computadora esté encendida.'}
- catch(e){$('msg').textContent='No se pudo registrar: '+e.message}};
+ P[3]={e:'run'};pasosD(P);
+ try{const a=await window.ADPmanda(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:rep})),job,'xl:'+job,240000,()=>{P[3]={e:'ok',x:pl.filas.length+' guías'+(rep.length?' (corrección)':'')};P[4]={e:'run'};P[5]={e:'run'};pasosD(P)});
+  guardarHist();P[6]={e:'ok'};
+  if(a){const r=a.split(':').slice(2).join(':');const bad=/ERROR/.test(r);const[p1,p2]=r.split(' | INVENTARIO: ');P[4]={e:bad?'err':'ok',x:p1.slice(0,60)};P[5]=bad?{e:'err'}:{e:p2&&/SIN FILA/.test(p2)?'warn':'ok',x:p2?p2.slice(0,70):'nada que sumar'};$('msg').textContent=(bad?'⚠️ Excel: ':'✓ Listo · Excel: ')+r;if(!bad)pl.filas.forEach(f=>X.dev.add(f[0]))}
+  else{P[4]={e:'warn',x:'la computadora no confirmó'};P[5]={e:'warn',x:'se hace al encenderla'};$('msg').textContent='Enviado. Se registra en el Excel cuando la computadora esté encendida.'}
+  pasosD(P)}
+ catch(e){P[3]={e:'err',x:e.message};pasosD(P);$('msg').textContent='No se pudo registrar: '+e.message}};
 $('copy').onclick=async()=>{const t=$('out').value;if(!t)return;try{await navigator.clipboard.writeText(t);$('msg').textContent='Copiado: pégalo en el chat de Claude'}catch(e){$('out').select();document.execCommand('copy');$('msg').textContent='Copiado'}};
 $('share').onclick=async()=>{const t=$('out').value;if(!t)return;try{await navigator.share({text:t})}catch(e){}};
 let cl=0;$('clear').onclick=()=>{if(Date.now()-cl>4000){cl=Date.now();$('msg').textContent='Toca otra vez para vaciar (hazlo solo después de enviarlo a Claude)';return}D=[];EO='';try{localStorage.removeItem('editOf')}catch(e){}save();$('msg').textContent='Lote vaciado'};
