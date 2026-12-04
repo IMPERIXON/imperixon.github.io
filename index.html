@@ -355,7 +355,7 @@ let PCR=LS.get('rolloPC',null);
 const usadas=r=>(PCR&&Date.now()-PCR.t<36e5*12)?PCR.u:r.base+r.G.length;
 const tamR=r=>(PCR&&Date.now()-PCR.t<36e5*12)?PCR.tam:r.tam;
 function libres(){const r=rolloGet();return Math.max(0,tamR(r)-usadas(r)-1)}
-function pintaRollo(){const E=$('oRo');if(!E)return;const r=rolloGet();const q=tamR(r)-usadas(r),l=Math.max(0,q-1);const pc=PCR&&Date.now()-PCR.t<36e5*12;
+function pintaRollo(){const E=$('oRo');if(!E)return;try{pintaCierre()}catch(e){}const r=rolloGet();const q=tamR(r)-usadas(r),l=Math.max(0,q-1);const pc=PCR&&Date.now()-PCR.t<36e5*12;
  E.textContent='Rollo: quedan '+N(q)+' etiquetas'+(pc?' (contadas en la LABEL 4)':'')+(PEN.length>l?' · no alcanza para todas las pendientes':'');E.style.color=PEN.length>l?'var(--amb)':''}
 function rolloSync(){const r=rolloGet();const G=new Set(r.G);let ch=false;for(const o of DES){const d=oi(o).dispatchedAt;const g=guia(o);if(g&&d&&new Date(d).getTime()>=r.ini&&!G.has(g)){G.add(g);ch=true}}if(ch){r.G=[...G];rolloSet(r)}pintaRollo()}
 function rolloImp(gs){const r=rolloGet();const G=new Set(r.G),P=new Set(r.P);for(const g of gs){if(!g)continue;if(P.has(g))r.base++;else{P.add(g);G.add(g)}}r.G=[...G];r.P=[...P];rolloSet(r);pintaRollo()}
@@ -476,7 +476,15 @@ async function imprimir(){if(!PDF)return;const P0=PDF;rolloImp(P0.guias||[]);con
    const a=await manda(ps[i],job,job,60000,()=>{T.textContent='Parte '+(i+1)+' de '+ps.length+' enviada · imprimiendo…'});if(a)ok++}
   T.textContent=ok===ps.length?'✓ Impreso en la LABEL 4'+(ps.length>1?' ('+ps.length+' partes)':''):'Enviado. Si la computadora está apagada, se imprime al encenderla.'}
  catch(e){T.textContent='No se pudo enviar a imprimir: '+e.message}finally{B.disabled=false;setTimeout(leeRolloPC,8000)}}
-const serial=f=>{const d=new Date(f||Date.now());return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+25569};
+const CK='cierreDia';const hoyS=()=>f2(new Date());
+const sigDia=d=>{const x=new Date(d);x.setDate(x.getDate()+1);if(x.getDay()===0)x.setDate(x.getDate()+1);return x};
+const cierreAct=()=>{const c=LS.get(CK,null);return c&&c.activo&&c.fecha===hoyS()?c:null};
+const fechaReg=f=>{const d=new Date(f||Date.now());const c=LS.get(CK,null);if(c&&c.activo&&f2(d)===c.fecha&&d.getTime()>=c.t)return sigDia(d);return d};
+function pintaCierre(){let b=$('oCiB'),p=$('oCiP');if(!b){b=el('button','sm');b.id='oCiB';$('oRa').after(b);p=el('p','p');p.id='oCiP';p.style.cssText='margin:4px 0 0;font-weight:600';$('oRo').parentNode.after(p)}
+ const c=cierreAct();b.textContent=c?'Reabrir el día':'Cerrar el día';p.textContent=c?'Día cerrado: lo que despaches se registra con fecha '+sigDia(new Date()).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'short'}):'';p.style.color=c?'var(--amb)':'';
+ b.onclick=async()=>{const on=!cierreAct();if(!confirm(on?'¿Cerrar el día de hoy? Lo que despaches desde ahora se registra en el Excel con fecha '+sigDia(new Date()).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'short'})+'.':'¿Reabrir el día? Lo que despaches se registra con fecha de hoy.'))return;
+  const c={fecha:hoyS(),t:Date.now(),activo:on};LS.set(CK,c);pintaCierre();try{await manda(new TextEncoder().encode(JSON.stringify(Object.assign({tipo:'cierre'},c))),'cierre_'+Date.now(),'cierre',30000)}catch(e){alert('No se pudo avisar a la computadora: '+e.message)}}}
+const serial=f=>{const d=fechaReg(f);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+25569};
 async function registrarSalida(ords){const X=window.XLD,T=$('oXR');if(!X){T.textContent='Todavía no se ha leído el Excel. Espera a que arriba diga "Excel en vivo".';return}
  const fil=[];const gs=new Set();for(const o of ords){const g=guia(o);if(!g||enXL(o))continue;gs.add(g);for(const p of(o.productSnapshots||[]))fil.push([serial(oi(o).dispatchedAt),g,X.name(p.productName||p.sku||''),p.quantity||0])}
  if(!fil.length){T.textContent='✓ Ya están todas en el Excel';return}
