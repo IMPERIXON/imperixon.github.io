@@ -287,7 +287,7 @@ async function xl(){if(xlOn)return;xlOn=true;const st=$('xS');if(st)st.textConte
    else if(al==='nitric oxide')s=ini-S('Nitric Oxide')-S('COMBO PRAST ATE HEALTH NITRIC OXIDE');else s=ini-S(a);
    const n=a.trim();return[n,s,ini,pi[n]!=null?(hp[pi[n]]||0):0]}).sort((a,b)=>a[1]-b[1]);
   const d={};for(const[k,v]of Object.entries(days))d[k]=[v.g.size,v.u,Object.fromEntries(Object.entries(v.pq).map(([a,b])=>[a,[b[0].size,b[1]]])),Object.entries(v.pr).map(([i,q])=>[+i,q])];
-  D.h={P,d};D.inv={a:Date.now(),i:iv};xlT=Date.now();window.XLCODES=new Set(Object.values(days).flatMap(v=>[...v.g]));window.dispatchEvent(new Event('xlcodes'));try{const KEY=s=>String(s==null?'':s).normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  D.h={P,d};D.inv={a:Date.now(),i:iv};try{localStorage.setItem('xlCache',JSON.stringify({h:D.h,inv:D.inv}))}catch(e){}xlT=Date.now();window.XLCODES=new Set(Object.values(days).flatMap(v=>[...v.g]));window.dispatchEvent(new Event('xlcodes'));try{const KEY=s=>String(s==null?'':s).normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const salm={},cnt={};for(let R=15;R<=rs.e.r;R++){const B=cv(ws,R,1),Dd=cv(ws,R,3),E=cv(ws,R,4);if(!B||B.v==null||B.v===''||!Dd||Dd.v==null)continue;const c=String(B.v).trim();(salm[c]=salm[c]||[]).push([String(Dd.v),E&&typeof E.v==='number'?E.v:0]);if(R>rs.e.r-3000){const k=KEY(Dd.v);cnt[k]=cnt[k]||{};cnt[k][String(Dd.v)]=(cnt[k][String(Dd.v)]||0)+1}}
  const best={};for(const k in cnt)best[k]=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1])[0][0];
  const invk={};IV.forEach(r=>invk[KEY(r[0])]=r[0].trim());
@@ -300,7 +300,7 @@ async function xl(){if(xlOn)return;xlOn=true;const st=$('xS');if(st)st.textConte
  finally{xlOn=false}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Date.now()-xlT>120000)xl()});
 $('xS')&&($('xS').onclick=()=>xl());
-fetch('/datos.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{D=d;ronda();salidas();inv();xl()}).catch(()=>{$('mR').textContent='No se pudieron cargar los datos'});
+fetch('/datos.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{try{const c=JSON.parse(localStorage.getItem('xlCache')||'null');if(c&&c.inv&&c.h&&c.inv.a>((d.inv&&d.inv.a)||0)){d.h=c.h;d.inv=c.inv}}catch(e){}D=d;ronda();salidas();inv();xl()}).catch(()=>{$('mR').textContent='No se pudieron cargar los datos'});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});}
 </script><script>
 {const $=i=>document.getElementById(i);const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};const N=n=>(n||0).toLocaleString('es-HN');
