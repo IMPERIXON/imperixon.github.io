@@ -575,7 +575,7 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
    else if(m.startsWith('dp:'+J+':')){ini=true;const p=m.split(':');const[d,t]=p[2].split('/').map(Number);if(!fin){pct(d,t);P[1]={e:d===t?'ok':'run',x:d+' de '+t+(+p[4]?' · ✗ '+p[4]:'')};if(d===t&&!P[2].e)P[2]={e:'run'}}}
    else if(m.startsWith('dpf:'+J+':')){try{fail=JSON.parse(m.slice(('dpf:'+J+':').length))}catch(e){}}
    else if(m.startsWith('dpr:'+J+':corrigiendo:')){if(!P.r)P.r={e:'run',x:m.split(':')[3]+' con error: corrigiendo dirección y reintentando'}}
-   else if(m.startsWith('dpr:'+J+':fin:')){const p=m.split(':');P.r={e:+p[4]?'err':'ok',x:(+p[3]?p[3]+' resueltas':'')+(+p[4]?(+p[3]?' · ':'')+p[4]+' sin resolver':'')}}
+   else if(m.startsWith('dpr:'+J+':fin:')){const p=m.split(':');P.r={e:+p[4]?'err':'ok',x:[+p[3]?p[3]+' resueltas':'',+p[4]?p[4]+' sin resolver':'',+p[5]?p[5]+' ya estaban despachadas desde antes (no se repiten)':''].filter(Boolean).join(' · ')}}
    else if(m.startsWith('dpp:'+J+':')){pdf=true;const p=m.split(':');P[2]={e:'ok',x:p[2]+' guías'+(+p[3]?' · '+p[3]+' con cantidad':'')}}
    else if(m.startsWith('dpe:'+J+':')){err=m.slice(('dpe:'+J+':').length);if(!/falta Python/.test(err)){ini=true;P[2]={e:'err',x:err.slice(0,60)}}}
    else if(m===J)imp=true;else if(m.startsWith('xl:xl_'+J+':'))xl=m.split(':').slice(2).join(':')}
