@@ -54,7 +54,7 @@ textarea{width:100%;min-height:100px;background:var(--panel);color:var(--ink);bo
 </div></section></div>
 <div class="wrap" id="pD" hidden>
 <h1>Escáner de devoluciones</h1>
-<button class="pri" id="open" style="width:100%;min-height:48px;font-size:15px">Escanear</button><div class="row" style="margin-top:8px"><label class="btn">📸 Tomar foto<input type="file" accept="image/*" capture="environment" id="fFoto" hidden></label><label class="btn">🖼️ Galería<input type="file" accept="image/*" multiple id="fGal" hidden></label></div><p class="p">Si el escáner no lee una guía, tómale foto o súbela de la galería: se lee sola y, si no se puede, se le manda a Claude.</p>
+<button class="pri" id="open" style="width:100%;min-height:48px;font-size:15px">Escanear</button><div class="row" style="margin-top:8px"><label class="btn">📸 Tomar foto<input type="file" accept="image/*" capture="environment" id="fFoto" hidden></label><label class="btn">🖼️ Galería<input type="file" accept="image/*" multiple id="fGal" hidden></label></div><p class="p">Si el escáner no lee una guía, tómale foto o súbela de la galería: se lee sola y, si no se puede, te la muestro para que escribas el número.</p>
 <p class="msg" id="msg"></p>
 <div class="row"><input id="q" placeholder="Buscar guía" inputmode="text"></div>
 <div id="res"></div>
@@ -161,9 +161,11 @@ const decImg=async f=>{const out=[];let bm;try{bm=await createImageBitmap(f)}cat
  if(!out.length){try{const Z=await loadZX();const h=new Map();h.set(Z.DecodeHintType.TRY_HARDER,true);const rd=new Z.BrowserMultiFormatReader(h);const s=Math.min(1,2000/Math.max(bm.width,bm.height)),w=bm.width*s,hh=bm.height*s;
   for(const rot of [0,90]){const c=document.createElement('canvas');c.width=rot?hh:w;c.height=rot?w:hh;const x=c.getContext('2d');if(rot){x.translate(hh,0);x.rotate(Math.PI/2)}x.drawImage(bm,0,0,w,hh);try{const r=await rd.decodeFromImageUrl(c.toDataURL('image/jpeg',.92));out.push(r.getText());break}catch(e){}}}catch(e){}}
  return out};
-const subir=async(f,nota)=>{try{const bm=await createImageBitmap(f);const s=Math.min(1,1600/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=bm.width*s;c.height=bm.height*s;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const fd=new FormData();fd.append('form-name','fotos');fd.append('nota',nota);fd.append('foto',b,'guia.jpg');const r=await fetch('/',{method:'POST',body:fd});return r.ok}catch(e){return false}};
+const subir=async(f,nota)=>{const u=URL.createObjectURL(f);const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.85);display:flex;flex-direction:column;gap:10px;padding:16px;justify-content:center';const im=document.createElement('img');im.src=u;im.style.cssText='max-width:100%;max-height:55vh;object-fit:contain;border-radius:10px;background:#fff';const tx=document.createElement('p');tx.textContent='No pude leer esta guía. Escribe el número:';tx.style.cssText='color:#fff;margin:0;font-weight:600';const ip=document.createElement('input');ip.placeholder='Ej. FD12345678 o BH123456789-1';ip.autocapitalize='characters';const rw=document.createElement('div');rw.className='row';const ok=document.createElement('button');ok.className='pri';ok.textContent='Agregar';const sk=document.createElement('button');sk.textContent='Saltar';rw.append(sk,ok);w.append(im,tx,ip,rw);document.body.append(w);ip.focus();
+ return await new Promise(res=>{const fin=v=>{w.remove();URL.revokeObjectURL(u);if(v){const a=add(v);res(a.n>0||a.r>0)}else res(false)};ok.onclick=()=>fin(ip.value.trim().toUpperCase());sk.onclick=()=>fin('');ip.onkeydown=e=>{if(e.key==='Enter')ok.click()}})};
+
 const fotos=async fs=>{let n=0,r=0,mal=0,env=0;$('msg').textContent='Leyendo '+fs.length+' foto(s)…';for(const f of fs){const codes=(await decImg(f)).flatMap(v=>findAll(v));if(codes.length){const a=add(codes.join(' '));n+=a.n;r+=a.r}else{mal++;if(await subir(f,'Foto sin leer · '+new Date().toLocaleString('es-HN')))env++}}
- $('msg').textContent='Fotos: '+n+' guías nuevas'+(r?' · '+r+' repetidas (no se agregan)':'')+(mal?' · '+mal+' no se pudieron leer'+(env?' (enviadas a Claude para que las lea)':''):'');search()};
+ $('msg').textContent='Fotos: '+n+' guías nuevas'+(r?' · '+r+' repetidas (no se agregan)':'')+(mal?' · '+mal+' no se pudieron leer'+(env?' ('+env+' escritas a mano)':''):'');search()};
 $('fFoto').onchange=e=>{fotos([...e.target.files]);e.target.value=''};$('fGal').onchange=e=>{fotos([...e.target.files]);e.target.value=''};
 fetch('/datos.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(!d.gx)return;const[pp,gg]=d.gx.split('##');const P=pp.split('|');(gg||'').split(';').filter(Boolean).forEach(l=>{const[k,v]=l.split(':');G[k]=v.split(',').map(z=>{const[i,q]=z.split('x');return[P[+i],+q]})});draw()}).catch(()=>{});
 /* cámara */
@@ -490,9 +492,7 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
  if(fail.length)$('oDL').append(el('div','p','No se despacharon: '+fail.map(([i,m])=>{const o=PEN.find(x=>x.id===i);return(o?'#'+oi(o).orderNumber:i)+' → '+m}).join(' · ')));
  await carga();leeRolloPC();if(fin.lote)muestraLote(fin.lote)}
 async function muestraLote(num){try{const r=await api('/batches?page=1&limit=10');const b=((r.data&&r.data.data)||[]).find(x=>x.batchNumber===num);if(b){$('oDL').append(tarjetaLote(b,true));$('oDL').scrollIntoView({behavior:'smooth',block:'center'})}}catch(e){}}
-const limpiaD=t=>String(t||'').replace(/[^\p{L}\p{N}\s#.\-_]/gu,' ').replace(/\s+/g,' ').trim();
-const cortaD=(t,n)=>t.length<=n?t:(t.slice(0,n).replace(/\s+\S*$/,'')||t.slice(0,n));
-function arreglo(o){const a=o.address||{};const st0=(a.street||'').trim(),rp0=(a.referencePoint||'').trim();const st=cortaD(limpiaD(st0),180);let rp=limpiaD(rp0);if(st.length+rp.length+1>195)rp=cortaD(rp,Math.max(15,194-st.length));const b={};if(st!==st0)b.customerAddress=st;if(rp!==rp0&&rp)b.customerReferencePoint=rp;return b}
+function arreglo(o){const a=o.address||{};const b={};const st=a.street||'',rp=a.referencePoint||'';if(st.length>200)b.customerAddress=st.slice(0,200);if(rp.length>200)b.customerReferencePoint=rp.slice(0,200);return b}
 async function despachaLocal(ids){ocupado=true;pinta();const B=$('oDB');const pedido=new Set(ids);barra();
  try{let wl=null;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
   const tot=ids.length;let ok=0,hechos=0,auth=false;const fail=[];const t0=Date.now();
