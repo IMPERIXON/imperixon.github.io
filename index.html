@@ -166,14 +166,35 @@ let KN=null;const conocidas=()=>{const k=Object.keys(G).length+(window.XLD?Objec
 const fixO=t=>String(t||'').toUpperCase().replace(/[OQ]/g,'0').replace(/[IL|!]/g,'1').replace(/(\d)[\s\-.,](?=\d)/g,'$1');
 const runs=t=>[...new Set(fixO(t).match(/\d{5,}/g)||[])];
 function empata(rs){const best=[];for(const[c,d]of conocidas()){let sc=0;for(const r of rs){if(d.includes(r))sc+=r.length;else if(r.length===d.length){let h=0;for(let i=0;i<d.length&&h<2;i++)if(r[i]!==d[i])h++;if(h<=1)sc+=d.length-1}}if(sc)best.push([c,sc])}best.sort((a,b)=>b[1]-a[1]);return best}
-async function ocr(bm){await ldT();const out=[];for(const rot of [0,90]){const s=Math.min(1,1800/Math.max(bm.width,bm.height));const w=bm.width*s,h=bm.height*s;const c=document.createElement('canvas');c.width=rot?h:w;c.height=rot?w:h;const x=c.getContext('2d');if(rot){x.translate(h,0);x.rotate(Math.PI/2)}x.drawImage(bm,0,0,w,h);const r=await Tesseract.recognize(c,'eng');out.push(r.data.text);if(runs(r.data.text).some(z=>z.length>=8))break}return out.join('\n')}
-async function leeFoto(f){const raw=await decImg(f);const codes=raw.flatMap(v=>findAll(v));const K=new Set(conocidas().map(x=>x[0]));
+const cajaB=(a,w,h,k,kh)=>{kh=kh||k;const r=k>>1,rh=kh>>1;const W1=w+1;const I=new Float64Array(W1*(h+1));for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++){s+=a[y*w+x];I[(y+1)*W1+x+1]=I[y*W1+x+1]+s}}
+ const o=new Float32Array(w*h);for(let y=0;y<h;y++){const y0=Math.max(0,y-rh),y1=Math.min(h,y+rh+1);for(let x=0;x<w;x++){const x0=Math.max(0,x-r),x1=Math.min(w,x+r+1);o[y*w+x]=(I[y1*W1+x1]-I[y0*W1+x1]-I[y1*W1+x0]+I[y0*W1+x0])/((y1-y0)*(x1-x0))}}return o};
+function compsB(q,gw,gh,S){const seen=new Uint8Array(gw*gh),out=[];for(let i=0;i<gw*gh;i++){if(!q[i]||seen[i])continue;const st=[i];seen[i]=1;let x0=1e9,x1=-1,y0=1e9,y1=-1,n=0;
+  while(st.length){const j=st.pop();n++;const x=j%gw,y=(j/gw)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+   if(x>0&&q[j-1]&&!seen[j-1]){seen[j-1]=1;st.push(j-1)}if(x<gw-1&&q[j+1]&&!seen[j+1]){seen[j+1]=1;st.push(j+1)}if(y>0&&q[j-gw]&&!seen[j-gw]){seen[j-gw]=1;st.push(j-gw)}if(y<gh-1&&q[j+gw]&&!seen[j+gw]){seen[j+gw]=1;st.push(j+gw)}}
+  out.push({x:x0*S,y:y0*S,w:(x1-x0+1)*S,h:(y1-y0+1)*S,n})}return out}
+function grisB(bm,W,rot){const s=Math.min(1,W/(rot?bm.height:bm.width));const w0=Math.round(bm.width*s),h0=Math.round(bm.height*s);const w=rot?h0:w0,h=rot?w0:h0;const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});
+ if(rot){x.translate(w/2,h/2);x.rotate(rot*Math.PI/180);x.drawImage(bm,-w0/2,-h0/2,w0,h0)}else x.drawImage(bm,0,0,w0,h0);const d=x.getImageData(0,0,w,h).data;const g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];return{g,w,h}}
+function barrasB(G){const{g,w,h}=G;const v=new Float32Array(w*h);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;v[i]=Math.max(0,Math.abs(g[i+1]-g[i-1])-Math.abs(g[i+w]-g[i-w]))}
+ const b=cajaB(v,w,h,31,9);let mx=0;for(let i=0;i<w*h;i++)if(b[i]>mx)mx=b[i];const S=4,gw=Math.ceil(w/S),gh=Math.ceil(h/S);const q=new Uint8Array(gw*gh);
+ for(let y=0;y<h;y+=S)for(let x=0;x<w;x+=S)if(b[y*w+x]>mx*0.3)q[(y/S|0)*gw+(x/S|0)]=1;
+ return compsB(q,gw,gh,S).filter(c=>c.w>0.12*w&&c.h>0.02*h&&c.w>c.h*1.1).sort((a,b)=>b.n-a.n).slice(0,3)}
+function tirasB(G,bc){const{w,h}=G;const out=[];for(const gap of [0,0.6,1.2])for(const f of [0.065,0.045,0.09]){const hh=Math.round(h*f);const y1=Math.round(bc.y+6-gap*hh),y0=y1-hh;if(y0<0)continue;out.push({x0:Math.max(0,Math.round(bc.x-0.3*bc.w)),x1:Math.min(w,Math.round(bc.x+1.2*bc.w)),y0,y1:Math.min(h,y1)})}return out}
+function prepB(G,t,k){const{g,w}=G;const cw=t.x1-t.x0,ch=t.y1-t.y0;const c=new Float32Array(cw*ch);for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)c[y*cw+x]=g[(y+t.y0)*w+x+t.x0];
+ const bl=cajaB(c,cw,ch,k);let dark=0;for(let i=0;i<cw*ch;i++)if(bl[i]<100)dark++;const inv=dark/(cw*ch)>0.25;const z=inv?bl.map(v=>255-v):bl;const mm=cajaB(z,cw,ch,51);
+ const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');const im=x.createImageData(cw,ch);for(let i=0;i<cw*ch;i++){const v=z[i]>mm[i]-10?255:0;im.data[4*i]=im.data[4*i+1]=im.data[4*i+2]=v;im.data[4*i+3]=255}x.putImageData(im,0,0);return cv}
+let TWB=null;async function twB(){await ldT();if(!TWB){TWB=await Tesseract.createWorker('eng');await TWB.setParameters({tessedit_char_whitelist:'BHFD0123456789-_',tessedit_pageseg_mode:'7'})}return TWB}
+async function leeFoto(f){const raw=await decImg(f);const codes=raw.flatMap(v=>findAll(v));const KC=conocidas();const K=new Set(KC.map(x=>x[0]));
  if(codes.length&&codes.every(c=>K.has(c)))return{codes};
- let txt='';try{const bm=await createImageBitmap(f);$('msg').textContent='Leyendo el número impreso de la guía…';txt=await ocr(bm)}catch(e){}
- const fo=findAll(fixO(txt)).concat(codes).filter(c=>K.has(c));if(fo.length)return{codes:[...new Set(fo)]};
- const m=empata(raw.flatMap(runs).concat(runs(txt)));
- if(m.length&&m[0][1]>=7&&(m.length===1||m[1][1]<m[0][1]))return{codes:[m[0][0]],aprox:true};
- return{codes:[],sug:[...new Set(codes.concat(findAll(fixO(txt))).concat(m.slice(0,3).map(x=>x[0])))].slice(0,4)}}
+ let bm;try{bm=await createImageBitmap(f)}catch(e){return{codes:[],sug:codes}}
+ const KM=new Map();KC.forEach(([c,d])=>KM.set(d,c));const vot=new Map();
+ const suma=t=>{for(const run of fixO(t).match(/\d{8,}/g)||[])for(const L of [9,8])for(let i=0;i+L<=run.length;i++){const d=run.slice(i,i+L);if(KM.has(d))vot.set(d,(vot.get(d)||0)+1)}};
+ const top=()=>[...vot].sort((x,y)=>y[1]-x[1]);
+ try{const wk=await twB();let n=0;
+  for(const rot of [0,90]){const G=grisB(bm,1200,rot);for(const bc of barrasB(G))for(const t of tirasB(G,bc))for(const k of [7,5]){n++;$('msg').textContent='Leyendo el número impreso de la guía… ('+n+')';const r=await wk.recognize(prepB(G,t,k));suma(r.data.text);const a=top();if(a.length&&a[0][1]>=2&&(a.length===1||a[0][1]>=2*a[1][1]))return{codes:[KM.get(a[0][0])]}}
+   if(vot.size)break}
+  if(!vot.size){$('msg').textContent='Leyendo toda la foto…';const cv=document.createElement('canvas');const s=Math.min(1,1800/Math.max(bm.width,bm.height));cv.width=bm.width*s;cv.height=bm.height*s;cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);const r=await Tesseract.recognize(cv,'eng');suma(r.data.text)}}catch(e){console.error('lector',e)}
+ const a=top();if(a.length===1||(a.length>1&&a[0][1]>=2*a[1][1]))return{codes:[KM.get(a[0][0])],aprox:true};
+ const sug=new Set(a.slice(0,4).map(x=>KM.get(x[0])));codes.forEach(c=>sug.add(c));return{codes:[],sug:[...sug].slice(0,4)}}
 const subir=async(f,sug)=>{const u=URL.createObjectURL(f);const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.85);display:flex;flex-direction:column;gap:10px;padding:16px;justify-content:center;overflow:auto';const im=document.createElement('img');im.src=u;im.style.cssText='max-width:100%;max-height:50vh;object-fit:contain;border-radius:10px;background:#fff';const tx=document.createElement('p');tx.textContent=(sug&&sug.length?'No la pude leer completa. ¿Es alguna de estas? Si no, escribe el número:':'No pude leer esta guía. Escribe el número:');tx.style.cssText='color:#fff;margin:0;font-weight:600';const sg=document.createElement('div');sg.className='b';const ip=document.createElement('input');ip.placeholder='Ej. FD12345678 o BH123456789-1';ip.autocapitalize='characters';const rw=document.createElement('div');rw.className='row';const ok=document.createElement('button');ok.className='pri';ok.textContent='Agregar';const sk=document.createElement('button');sk.textContent='Saltar';rw.append(sk,ok);w.append(im,tx,sg,ip,rw);document.body.append(w);
  return await new Promise(res=>{const fin=v=>{w.remove();URL.revokeObjectURL(u);if(v){const a=add(v);res(a.n>0||a.r>0)}else res(false)};(sug||[]).forEach(c=>{const b=document.createElement('button');b.textContent=c+(G[c]?' · '+G[c].map(x=>x[0]).join(', ').slice(0,40):'');b.onclick=()=>fin(c);sg.append(b)});ok.onclick=()=>fin(ip.value.trim().toUpperCase());sk.onclick=()=>fin('');ip.onkeydown=e=>{if(e.key==='Enter')ok.click()}})};
 const fotos=async fs=>{let n=0,r=0,mal=0,env=0,ap=0;$('msg').textContent='Leyendo '+fs.length+' foto(s)…';for(const f of fs){const R=await leeFoto(f);if(R.codes.length){const a=add(R.codes.join(' '));n+=a.n;r+=a.r;if(R.aprox)ap++}else{mal++;if(await subir(f,R.sug))env++}}
