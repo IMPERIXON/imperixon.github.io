@@ -129,7 +129,7 @@ function resumenDevol(pl,txt){let R=$('dvRes');if(!R){R=el('div','card');R.id='d
 const PDV=['Revisar caja de HER LOSS','Leer el Excel','Calcular qué sirve y qué viene dañado','Enviar a la computadora','Registrar en DEVOLUCIONES','Sumar al INVENTARIO lo que sirve','Guardar en el historial'];
 function pasosD(P){let K=document.getElementById('dvPasos');if(!K){K=el('div','card');K.id='dvPasos';$('msg').after(K)}K.innerHTML='';PDV.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');const tt=el('div','t');tt.append(el('span',null,(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t),el('b',null,s.x||''));r.append(tt);K.append(r)})}
 $('all').onclick=async()=>{const her=D.filter(x=>herQ(x.c)&&!x.kc).length;D=D.map(x=>({...x,r:true,kc:x.kc||(herQ(x.c)>0)}));save();const P=[{e:'run'},{},{},{},{},{},{}];pasosD(P);
- P[0]={e:'ok',x:her?her+' sin revisar: se dan por buenas (caja bien)':D.some(x=>herQ(x.c))?'revisadas':'no hay HER LOSS'};P[1]={e:'run'};pasosD(P);
+ P[0]={e:'ok',x:D.some(x=>herQ(x.c))?'revisadas':'no hay HER LOSS'};P[1]={e:'run'};pasosD(P);
  const X=window.XLD;if(!X||!window.ADPmanda){P[1]={e:'err',x:'aún no se lee'};pasosD(P);$('msg').textContent='Espera a que arriba diga "✓ Excel en vivo" y vuelve a tocar.';return}
  P[1]={e:'ok',x:'en vivo'};pasosD(P);
  if(!D.length){$('msg').textContent='El lote está vacío';return}
