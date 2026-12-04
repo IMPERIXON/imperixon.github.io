@@ -490,12 +490,17 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
  if(fail.length)$('oDL').append(el('div','p','No se despacharon: '+fail.map(([i,m])=>{const o=PEN.find(x=>x.id===i);return(o?'#'+oi(o).orderNumber:i)+' → '+m}).join(' · ')));
  await carga();leeRolloPC();if(fin.lote)muestraLote(fin.lote)}
 async function muestraLote(num){try{const r=await api('/batches?page=1&limit=10');const b=((r.data&&r.data.data)||[]).find(x=>x.batchNumber===num);if(b){$('oDL').append(tarjetaLote(b,true));$('oDL').scrollIntoView({behavior:'smooth',block:'center'})}}catch(e){}}
+const limpiaD=t=>String(t||'').replace(/[^\p{L}\p{N}\s#.\-_]/gu,' ').replace(/\s+/g,' ').trim();
+const cortaD=(t,n)=>t.length<=n?t:(t.slice(0,n).replace(/\s+\S*$/,'')||t.slice(0,n));
+function arreglo(o){const a=o.address||{};const st0=(a.street||'').trim(),rp0=(a.referencePoint||'').trim();const st=cortaD(limpiaD(st0),180);let rp=limpiaD(rp0);if(st.length+rp.length+1>195)rp=cortaD(rp,Math.max(15,194-st.length));const b={};if(st!==st0)b.customerAddress=st;if(rp!==rp0&&rp)b.customerReferencePoint=rp;return b}
 async function despachaLocal(ids){ocupado=true;pinta();const B=$('oDB');const pedido=new Set(ids);barra();
  try{let wl=null;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
   const tot=ids.length;let ok=0,hechos=0,auth=false;const fail=[];const t0=Date.now();
   const p2=()=>{pct(hechos,tot);const seg=hechos?((Date.now()-t0)/hechos)*(tot-hechos)/1000:(tot-hechos)*1.8;B.textContent='Despachando desde el teléfono… '+hechos+' de '+tot+' · ✓ '+ok+(fail.length?' · ✗ '+fail.length:'')+(hechos<tot?' · faltan ~'+(seg>=60?Math.ceil(seg/60)+' min':Math.ceil(seg)+' s'):'')};
   p2();let k=0;const uno=async()=>{while(k<ids.length&&!auth){const id=ids[k++];try{await api('/vendor-order/complete/'+id,{method:'POST',body:{}});ok++}catch(e){if(e.message==='auth'){auth=true;break}fail.push([id,e.message])}hechos++;p2()}};
-  await Promise.all([uno(),uno()]);try{wl&&wl.release()}catch(e){}
+  await Promise.all([uno(),uno()]);
+  if(fail.length&&!auth){B.textContent='Corrigiendo '+fail.length+' con error y reintentando…';const f2=[];for(const[id,m0]of fail){let body={};try{const j=await api('/orders/'+id);body=arreglo(j.data||j);if(Object.keys(body).length)await api('/orders/'+id,{method:'PATCH',body});await api('/vendor-order/complete/'+id,{method:'POST',body:{}});ok++}catch(e){f2.push([id,m0+(Object.keys(body).length?' | se corrigió la dirección y volvió a fallar: ':' | reintento: ')+e.message])}}fail.length=0;fail.push(...f2);p2()}
+  try{wl&&wl.release()}catch(e){}
   if(fail.length)$('oDL').append(el('div','p','No se despacharon: '+fail.slice(0,20).map(([i,m])=>{const o=PEN.find(x=>x.id===i);return(o?'#'+oi(o).orderNumber:i)+' → '+m}).join(' · ')))}
  catch(e){if(e.message!=='auth')B.textContent='No se pudo despachar: '+e.message}
  finally{ocupado=false;SEL.clear();await carga();const hechas=ordena(DES.filter(o=>pedido.has(o.id)&&sh(o).labelUrl));
