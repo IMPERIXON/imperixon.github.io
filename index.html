@@ -127,7 +127,7 @@ function resumenDevol(pl,txt){let R=$('dvRes');if(!R){R=el('div','card');R.id='d
  sec('✓ Sirven (se suman al inventario)',pl.ok);sec('✗ Dañados (no se suman)',pl.mal);sec('⚠️ Sin fila en INVENTARIO (súmalos a mano)',pl.sin);
  if(pl.noenc.length)R.append(el('div','p','⚠️ No están en SALIDA: '+pl.noenc.join(', ')));if(pl.dup.length)R.append(el('div','p','Ya estaban registradas (se saltaron): '+pl.dup.join(', ')))}
 const PDV=['Revisar caja de HER LOSS','Leer el Excel','Calcular qué sirve y qué viene dañado','Enviar a la computadora','Registrar en DEVOLUCIONES','Sumar al INVENTARIO lo que sirve','Guardar en el historial'];
-function pasosD(P){let K=document.getElementById('dvPasos');if(!K){K=el('div','card');K.id='dvPasos';$('msg').after(K)}K.innerHTML='';PDV.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');const tt=el('div','t');tt.append(el('span',null,(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t),el('b',null,s.x||''));r.append(tt);K.append(r)})}
+function pasosD(P){let K=document.getElementById('dvPasos');if(!K){K=el('div','card');K.id='dvPasos';$('msg').after(K)}K.innerHTML='';PDV.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');r.append(el('div','c',(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t));if(s.x){const d=el('div','p',s.x);d.style.cssText='white-space:pre-line;overflow-wrap:anywhere;margin:2px 0 0 26px';r.append(d)}K.append(r)})}
 $('all').onclick=async()=>{const her=D.filter(x=>herQ(x.c)&&!x.kc).length;D=D.map(x=>({...x,r:true,kc:x.kc||(herQ(x.c)>0)}));save();const P=[{e:'run'},{},{},{},{},{},{}];pasosD(P);
  P[0]={e:'ok',x:D.some(x=>herQ(x.c))?'revisadas':'no hay HER LOSS'};P[1]={e:'run'};pasosD(P);
  const X=window.XLD;if(!X||!window.ADPmanda){P[1]={e:'err',x:'aún no se lee'};pasosD(P);$('msg').textContent='Espera a que arriba diga "✓ Excel en vivo" y vuelve a tocar.';return}
@@ -143,7 +143,7 @@ $('all').onclick=async()=>{const her=D.filter(x=>herQ(x.c)&&!x.kc).length;D=D.ma
  P[3]={e:'run'};pasosD(P);
  try{const a=await window.ADPmanda(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:rep})),job,'xl:'+job,240000,()=>{P[3]={e:'ok',x:pl.filas.length+' guías'+(rep.length?' (corrección)':'')};P[4]={e:'run'};P[5]={e:'run'};pasosD(P)});
   guardarHist();P[6]={e:'ok'};
-  if(a){const r=a.split(':').slice(2).join(':');const bad=/ERROR/.test(r);const[p1,p2]=r.split(' | INVENTARIO: ');P[4]={e:bad?'err':'ok',x:p1.slice(0,60)};P[5]=bad?{e:'err'}:{e:p2&&/SIN FILA/.test(p2)?'warn':'ok',x:p2?p2.slice(0,70):'nada que sumar'};$('msg').textContent=(bad?'⚠️ Excel: ':'✓ Listo · Excel: ')+r;if(!bad)pl.filas.forEach(f=>X.dev.add(f[0]))}
+  if(a){const r=a.split(':').slice(2).join(':');const bad=/ERROR/.test(r);const[p1,p2]=r.split(' | INVENTARIO: ');P[4]={e:bad?'err':'ok',x:p1};P[5]=bad?{e:'err'}:{e:p2&&/SIN FILA/.test(p2)?'warn':'ok',x:p2?p2.split(', ').join('\n'):'nada que sumar'};$('msg').textContent=(bad?'⚠️ Excel: ':'✓ Listo · Excel: ')+r;if(!bad)pl.filas.forEach(f=>X.dev.add(f[0]))}
   else{P[4]={e:'warn',x:'la computadora no confirmó'};P[5]={e:'warn',x:'se hace al encenderla'};$('msg').textContent='Enviado. Se registra en el Excel cuando la computadora esté encendida.'}
   pasosD(P)}
  catch(e){P[3]={e:'err',x:e.message};pasosD(P);$('msg').textContent='No se pudo registrar: '+e.message}};
@@ -553,7 +553,7 @@ async function despacha(ids){if(ocupado||!ids.length)return;{const lib=libres();
  try{await enviar(new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids,nombres})),J);LS.set(JK,{J,t0,tot:ids.length,ids,ts:Date.now()});sigue()}
  catch(e){$('oDB').textContent='No se pudo avisar a la computadora ('+e.message+'). Despacho desde el teléfono…';despachaLocal(ids)}}
 let PASOS=['Orden enviada a la computadora','Despachando en Drop','Armando el PDF (cantidades y 4x4)','Imprimiendo en la LABEL 4','Registrando en el Excel','Creando el lote en Drop'];const PASOR='Corrigiendo órdenes con error';
-function pintaPasos(P){if(P.r&&!PASOS.includes(PASOR))PASOS.splice(2,0,PASOR);if(!P.r&&PASOS.includes(PASOR))PASOS.splice(2,1);P=P.r?[P[0],P[1],P.r,P[2],P[3],P[4],P[5]]:P;let K=$('oDK');if(!K){K=el('div','card');K.id='oDK';$('oDB').after(K)}K.hidden=false;K.innerHTML='';PASOS.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');const tt=el('div','t');tt.append(el('span',null,(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t),el('b',null,s.x||''));r.append(tt);K.append(r)})}
+function pintaPasos(P){if(P.r&&!PASOS.includes(PASOR))PASOS.splice(2,0,PASOR);if(!P.r&&PASOS.includes(PASOR))PASOS.splice(2,1);P=P.r?[P[0],P[1],P.r,P[2],P[3],P[4],P[5]]:P;let K=$('oDK');if(!K){K=el('div','card');K.id='oDK';$('oDB').after(K)}K.hidden=false;K.innerHTML='';PASOS.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');r.append(el('div','c',(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t));if(s.x){const d=el('div','p',s.x);d.style.cssText='white-space:pre-line;overflow-wrap:anywhere;margin:2px 0 0 26px';r.append(d)}K.append(r)})}
 async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.ts>36e5*4){LS.set(JK,null);return}
  ocupado=true;botones();const B=$('oDB');barra();const{topic}=await deriva(await codigo(true));if(!topic){LS.set(JK,null);ocupado=false;return}
  const J=st.J;const P=[{e:'ok'},{e:'run',x:'esperando a la computadora'},{},{},{},{}];let ini=false,fin=null,fail=[],imp=false,xl='',err='',tFin=0,pdf=false;pintaPasos(P);
@@ -569,7 +569,7 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
   if(!ini&&(/falta Python/.test(err)||Date.now()/1000-st.t0>90)){LS.set(JK,null);B.textContent='La computadora no responde. Despacho desde el teléfono (no cierres la app)…';if($('oDK'))$('oDK').hidden=true;return despachaLocal(st.ids)}
   if(fin){if(!tFin)tFin=Date.now();pct(1,1);if(fin.f&&P[1].e==='ok')P[1].x=(P[1].x||'')+'';if(!pdf&&P[2].e!=='err')P[2]={e:fin.n?'ok':'warn',x:fin.n+' guías'};P[5]=fin.lote?{e:'ok',x:fin.lote}:{e:fin.n?'err':'warn',x:fin.n?'no se pudo crear':'sin guías'}}
   if(pdf||fin)P[3]=imp?{e:'ok',x:'impresas'}:(P[2].e==='err'?{e:'err',x:'no hay PDF'}:{e:'run'});
-  if(fin)P[4]=xl?{e:/ERROR/.test(xl)?'err':'ok',x:xl.slice(0,45)}:{e:'run'};
+  if(fin)P[4]=xl?{e:/ERROR/.test(xl)?'err':'ok',x:xl}:{e:'run'};
   pintaPasos(P);
   if(fin&&(imp||!fin.n||P[2].e==='err')&&(xl||!fin.n))break;
   if(fin&&Date.now()-tFin>180000){if(P[3].e==='run')P[3]={e:'warn',x:'la computadora no confirmó'};if(P[4].e==='run')P[4]={e:'warn',x:'la computadora no confirmó'};pintaPasos(P);break}
