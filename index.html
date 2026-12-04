@@ -152,11 +152,12 @@ $('share').onclick=async()=>{const t=$('out').value;if(!t)return;try{await navig
 let cl=0;$('clear').onclick=()=>{if(Date.now()-cl>4000){cl=Date.now();$('msg').textContent='Toca otra vez para vaciar (hazlo solo después de enviarlo a Claude)';return}D=[];EO='';try{localStorage.removeItem('editOf')}catch(e){}save();$('msg').textContent='Lote vaciado'};
 let EO='';try{EO=localStorage.getItem('editOf')||''}catch(e){}
 let H=[];try{H=JSON.parse(localStorage.getItem('hist')||'[]')}catch(e){}
+{const kh=h=>h.D.map(x=>x.c).sort().join(',');const vis=new Map();H.forEach(h=>{const k=kh(h);if(!vis.has(k))vis.set(k,h);else{const p=vis.get(k);p.ed=p.ed||p.f;p.f=h.f}});const n=H.length;H=[...vis.values()];if(H.length!==n)try{localStorage.setItem('hist',JSON.stringify(H))}catch(e){}}
 const saveH=()=>{try{localStorage.setItem('hist',JSON.stringify(H.slice(0,40)))}catch(e){}drawH()};
-function guardarHist(){const f=new Date().toLocaleString('es-HN');if(EO)H=H.filter(h=>h.f!==EO);H.unshift({f,D:JSON.parse(JSON.stringify(D))});EO='';try{localStorage.removeItem('editOf')}catch(e){}saveH();draw()}
+function guardarHist(){const f=new Date().toLocaleString('es-HN');const ix=EO?H.findIndex(h=>h.f===EO):-1;if(ix>=0)H[ix]={...H[ix],D:JSON.parse(JSON.stringify(D)),ed:f};else H.unshift({f,D:JSON.parse(JSON.stringify(D))});EO='';try{localStorage.removeItem('editOf')}catch(e){}saveH();draw()}
 function drawH(){const W=$('hist');if(!W)return;W.innerHTML='';if(!H.length){W.append(el('p','p','Aún no hay lotes enviados'));return}
  H.forEach(h=>{let ok=0,bad=0;h.D.forEach(x=>{const q=qty(x.c),m=Math.min(x.m||0,q),k=Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k});
-  const d=el('div','dv'+(bad?' mal':''));d.append(el('div','c',h.f),el('div','p',h.D.length+' guías · '+ok+' sirven · '+bad+' dañados / sin caja'));
+  const d=el('div','dv'+(bad?' mal':''));d.append(el('div','c',h.f+(h.ed?' · editado '+h.ed:'')),el('div','p',h.D.length+' guías · '+ok+' sirven · '+bad+' dañados / sin caja'));
   const det=el('div');det.style.display='none';h.D.forEach(x=>det.append(el('div','p',x.c+' · '+prod(x.c)+((x.m||x.k)?' · dañadas '+(x.m||0)+(x.k?', sin caja '+x.k:'')+(x.n?' ('+x.n+')':''):' · buena'))));
   const b=el('div','b');const v=el('button','','Ver guías');v.onclick=()=>{det.style.display=det.style.display==='none'?'block':'none'};
   let rt=0;const r=el('button','pri','Reabrir para editar');r.onclick=()=>{if(D.length&&EO!==h.f&&Date.now()-rt>4000){rt=Date.now();$('msg').textContent='Tienes un lote abierto sin enviar. Toca otra vez para reemplazarlo';window.scrollTo(0,0);return}
