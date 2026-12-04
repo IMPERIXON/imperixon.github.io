@@ -544,8 +544,8 @@ async function despacha(ids){if(ocupado||!ids.length)return;{const lib=libres();
  const J='dp'+fstamp().replace(/[-_]/g,'')+rk();const t0=Math.floor(Date.now()/1000)-2;ocupado=true;pinta();$('oDL').innerHTML='';$('oDB').textContent='Mandando la orden a la computadora…';barra();pct(0,1);
  try{await enviar(new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids,nombres})),J);LS.set(JK,{J,t0,tot:ids.length,ids,ts:Date.now()});sigue()}
  catch(e){$('oDB').textContent='No se pudo avisar a la computadora ('+e.message+'). Despacho desde el teléfono…';despachaLocal(ids)}}
-const PASOS=['Orden enviada a la computadora','Despachando en Drop','Armando el PDF (cantidades y 4x4)','Imprimiendo en la LABEL 4','Registrando en el Excel','Creando el lote en Drop'];
-function pintaPasos(P){let K=$('oDK');if(!K){K=el('div','card');K.id='oDK';$('oDB').after(K)}K.hidden=false;K.innerHTML='';PASOS.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');const tt=el('div','t');tt.append(el('span',null,(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t),el('b',null,s.x||''));r.append(tt);K.append(r)})}
+let PASOS=['Orden enviada a la computadora','Despachando en Drop','Armando el PDF (cantidades y 4x4)','Imprimiendo en la LABEL 4','Registrando en el Excel','Creando el lote en Drop'];const PASOR='Corrigiendo órdenes con error';
+function pintaPasos(P){if(P.r&&!PASOS.includes(PASOR))PASOS.splice(2,0,PASOR);if(!P.r&&PASOS.includes(PASOR))PASOS.splice(2,1);P=P.r?[P[0],P[1],P.r,P[2],P[3],P[4],P[5]]:P;let K=$('oDK');if(!K){K=el('div','card');K.id='oDK';$('oDB').after(K)}K.hidden=false;K.innerHTML='';PASOS.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');const tt=el('div','t');tt.append(el('span',null,(s.e==='ok'?'✅ ':s.e==='err'?'❌ ':s.e==='warn'?'⚠️ ':s.e==='run'?'⏳ ':'○ ')+t),el('b',null,s.x||''));r.append(tt);K.append(r)})}
 async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.ts>36e5*4){LS.set(JK,null);return}
  ocupado=true;botones();const B=$('oDB');barra();const{topic}=await deriva(await codigo(true));if(!topic){LS.set(JK,null);ocupado=false;return}
  const J=st.J;const P=[{e:'ok'},{e:'run',x:'esperando a la computadora'},{},{},{},{}];let ini=false,fin=null,fail=[],imp=false,xl='',err='',tFin=0,pdf=false;pintaPasos(P);
@@ -553,6 +553,8 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
    if(m.startsWith('dp:'+J+':fin:')){const p=m.split(':');fin={n:+p[3],f:+p[4],lote:p[5],marc:+p[6]};ini=true}
    else if(m.startsWith('dp:'+J+':')){ini=true;const p=m.split(':');const[d,t]=p[2].split('/').map(Number);if(!fin){pct(d,t);P[1]={e:d===t?'ok':'run',x:d+' de '+t+(+p[4]?' · ✗ '+p[4]:'')};if(d===t&&!P[2].e)P[2]={e:'run'}}}
    else if(m.startsWith('dpf:'+J+':')){try{fail=JSON.parse(m.slice(('dpf:'+J+':').length))}catch(e){}}
+   else if(m.startsWith('dpr:'+J+':corrigiendo:')){if(!P.r)P.r={e:'run',x:m.split(':')[3]+' con error: corrigiendo dirección y reintentando'}}
+   else if(m.startsWith('dpr:'+J+':fin:')){const p=m.split(':');P.r={e:+p[4]?'err':'ok',x:(+p[3]?p[3]+' resueltas':'')+(+p[4]?(+p[3]?' · ':'')+p[4]+' sin resolver':'')}}
    else if(m.startsWith('dpp:'+J+':')){pdf=true;const p=m.split(':');P[2]={e:'ok',x:p[2]+' guías'+(+p[3]?' · '+p[3]+' con cantidad':'')}}
    else if(m.startsWith('dpe:'+J+':')){err=m.slice(('dpe:'+J+':').length);if(!/falta Python/.test(err)){ini=true;P[2]={e:'err',x:err.slice(0,60)}}}
    else if(m===J)imp=true;else if(m.startsWith('xl:xl_'+J+':'))xl=m.split(':').slice(2).join(':')}
@@ -566,8 +568,8 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
   B.textContent=fin?'Terminando…':ini?'Trabajando en la computadora… puedes cerrar la app':'Esperando a la computadora…';
   await new Promise(z=>setTimeout(z,10000))}
  LS.set(JK,null);ocupado=false;pct(1,1);
- B.textContent='✓ Listo · '+fin.n+(fin.n===1?' guía':' guías')+(fin.f?' · ✗ '+fin.f+' con error':'');
- if(fail.length)$('oDL').append(el('div','p','No se despacharon: '+fail.map(([i,m])=>{const o=PEN.find(x=>x.id===i);return(o?'#'+oi(o).orderNumber:i)+' → '+m}).join(' · ')));
+ B.textContent=(fail.length?'⚠️ Terminado con '+fail.length+(fail.length===1?' orden sin despachar':' órdenes sin despachar'):'✓ Listo')+' · '+fin.n+(fin.n===1?' guía impresa':' guías impresas');
+ if(fail.length){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}const X=el('div','dv mal');X.append(el('div','c','⚠️ '+fail.length+(fail.length===1?' orden no se pudo despachar':' órdenes no se pudieron despachar')));fail.forEach(([i,m])=>{const o=PEN.find(x=>x.id===i);X.append(el('div','p','#'+(o?oi(o).orderNumber:i)+' · '+(o?prods(o):'')+' → '+m))});X.append(el('div','p','Siguen en Pendientes. Corrige en Drop lo que dice el motivo y vuelve a despacharlas.'));$('oDL').append(X);X.scrollIntoView({behavior:'smooth',block:'center'})}
  await carga();leeRolloPC();if(fin.lote)muestraLote(fin.lote)}
 async function muestraLote(num){try{const r=await api('/batches?page=1&limit=10');const b=((r.data&&r.data.data)||[]).find(x=>x.batchNumber===num);if(b){$('oDL').append(tarjetaLote(b,true));$('oDL').scrollIntoView({behavior:'smooth',block:'center'})}}catch(e){}}
 function arreglo(o){const a=o.address||{};const b={};const st=a.street||'',rp=a.referencePoint||'';if(st.length>200)b.customerAddress=st.slice(0,200);if(rp.length>200)b.customerReferencePoint=rp.slice(0,200);return b}
@@ -577,7 +579,7 @@ async function despachaLocal(ids){ocupado=true;pinta();const B=$('oDB');const pe
   const p2=()=>{pct(hechos,tot);const seg=hechos?((Date.now()-t0)/hechos)*(tot-hechos)/1000:(tot-hechos)*1.8;B.textContent='Despachando desde el teléfono… '+hechos+' de '+tot+' · ✓ '+ok+(fail.length?' · ✗ '+fail.length:'')+(hechos<tot?' · faltan ~'+(seg>=60?Math.ceil(seg/60)+' min':Math.ceil(seg)+' s'):'')};
   p2();let k=0;const uno=async()=>{while(k<ids.length&&!auth){const id=ids[k++];try{await api('/vendor-order/complete/'+id,{method:'POST',body:{}});ok++}catch(e){if(e.message==='auth'){auth=true;break}fail.push([id,e.message])}hechos++;p2()}};
   await Promise.all([uno(),uno()]);
-  if(fail.length&&!auth){B.textContent='Corrigiendo '+fail.length+' con error y reintentando…';const f2=[];for(const[id,m0]of fail){let body={};try{const j=await api('/orders/'+id);body=arreglo(j.data||j);if(Object.keys(body).length)await api('/orders/'+id,{method:'PATCH',body});await api('/vendor-order/complete/'+id,{method:'POST',body:{}});ok++}catch(e){f2.push([id,m0+(Object.keys(body).length?' | se corrigió la dirección y volvió a fallar: ':' | reintento: ')+e.message])}}fail.length=0;fail.push(...f2);p2()}
+  if(fail.length&&!auth){B.textContent='Corrigiendo '+fail.length+' con error y reintentando…';const f2=[];for(const[id,m0]of fail){let body={};try{const j=await api('/orders/'+id);let od=j.data||j;if(od&&od.orders)od=Array.isArray(od.orders)?od.orders[0]:Object.values(od.orders)[0];body=arreglo(od||{});if(Object.keys(body).length)await api('/orders/'+id,{method:'PATCH',body});await api('/vendor-order/complete/'+id,{method:'POST',body:{}});ok++}catch(e){f2.push([id,m0+(Object.keys(body).length?' | se corrigió la dirección y volvió a fallar: ':' | reintento: ')+e.message])}}fail.length=0;fail.push(...f2);p2()}
   try{wl&&wl.release()}catch(e){}
   if(fail.length)$('oDL').append(el('div','p','No se despacharon: '+fail.slice(0,20).map(([i,m])=>{const o=PEN.find(x=>x.id===i);return(o?'#'+oi(o).orderNumber:i)+' → '+m}).join(' · ')))}
  catch(e){if(e.message!=='auth')B.textContent='No se pudo despachar: '+e.message}
