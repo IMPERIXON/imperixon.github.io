@@ -130,10 +130,13 @@ $('all').onclick=async()=>{D=D.map(x=>({...x,r:true}));save();
  const her=D.filter(x=>herQ(x.c)&&!x.kc);if(her.length){$('msg').textContent='Antes de registrar, revisa la caja de HER LOSS en: '+her.map(x=>x.c).join(', ');return}
  const X=window.XLD;if(!X||!window.ADPmanda){$('msg').textContent='Espera a que arriba diga "✓ Excel en vivo" y vuelve a tocar.';return}
  if(!D.length){$('msg').textContent='El lote está vacío';return}
- const pl=planDevol(D,X);enviar().catch(()=>{});
- if(!pl.filas.length){guardarHist();resumenDevol(pl,'Nada nuevo que registrar');$('msg').textContent='✓ Todas esas guías ya estaban en DEVOLUCIONES';return}
- const job='xl_devol_'+Date.now().toString(36);$('msg').textContent='Registrando '+pl.filas.length+' guías en el Excel…';resumenDevol(pl,'Lote de '+pl.filas.length+' guías');
- try{const a=await window.ADPmanda(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv})),job,'xl:'+job,240000);
+ const old=EO?(H.find(h=>h.f===EO)||{}).D:null;let pl,rep=[];
+ if(old){const Xp=Object.assign({},X,{dev:new Set()});const pn=planDevol(D,Xp),po=planDevol(old,Xp);const reg=c=>X.dev.has(c);rep=[...new Set(old.map(x=>x.c).concat(D.map(x=>x.c)))].filter(reg);pl=pn;pl.inv=pn.inv.concat(po.inv.filter(e=>reg(e[0])).map(e=>[e[0],e[1],-e[2]]));pl.dup=[]}
+ else pl=planDevol(D,X);
+ enviar().catch(()=>{});
+ if(!pl.filas.length&&!rep.length){guardarHist();resumenDevol(pl,'Nada nuevo que registrar');$('msg').textContent='✓ Todas esas guías ya estaban en DEVOLUCIONES';return}
+ const job='xl_devol_'+Date.now().toString(36);$('msg').textContent=(rep.length?'Corrigiendo el lote en el Excel (':'Registrando ')+pl.filas.length+' guías'+(rep.length?')…':' en el Excel…');resumenDevol(pl,'Lote de '+pl.filas.length+' guías');
+ try{const a=await window.ADPmanda(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:rep})),job,'xl:'+job,240000);
   guardarHist();if(a){const r=a.split(':').slice(2).join(':');$('msg').textContent=(/ERROR/.test(r)?'⚠️ Excel: ':'✓ Excel: ')+r;if(!/ERROR/.test(r))pl.filas.forEach(f=>X.dev.add(f[0]))}
   else $('msg').textContent='Enviado. Se registra en el Excel cuando la computadora esté encendida.'}
  catch(e){$('msg').textContent='No se pudo registrar: '+e.message}};
@@ -454,6 +457,10 @@ async function revisaNuevos(){const a=nuevos();let C=$('iN');if(!C){C=el('div','
  const pend=a.filter(n=>!env.includes(n));if(!pend.length)return;nvOn=true;LS.set('prodEnv',env.concat(pend));
  try{const job='xl_prod_'+fstamp().replace(/-/g,'')+'_'+Math.random().toString(36).slice(2,6);const r=await manda(new TextEncoder().encode(JSON.stringify({tipo:'productos',nombres:pend})),job,'xl:'+job,180000);
   C.append(el('div','p',r?'✓ '+r.split(':').slice(2).join(':'):'Enviado a la computadora'))}catch(e){LS.set('prodEnv',env);C.append(el('div','p','No se pudo mandar a la computadora: '+e.message))}finally{nvOn=false}}
+{const bx=el('button','sm','Llegaron cajas de HER LOSS');bx.style.margin='6px 0';const out=el('p','p');
+ bx.onclick=async()=>{const v=prompt('¿Para cuántos botes de HER LOSS llegaron cajas?');if(v==null)return;const n=parseInt(v,10);if(!(n>0)){alert('Número no válido');return}if(!confirm('¿Pasar '+n+' botes de HER LOSS SIN CAJA a HER LOSS en el Excel?'))return;
+  bx.disabled=true;out.textContent='Enviando a la computadora…';try{const job='xl_cajas_'+Date.now().toString(36);const r=await manda(new TextEncoder().encode(JSON.stringify({tipo:'cajas',n})),job,'xl:'+job,180000);out.textContent=r?r.split(':').slice(2).join(':'):'Enviado: se hace cuando la computadora esté encendida.'}catch(e){out.textContent='No se pudo: '+e.message}bx.disabled=false};
+ $('iC').before(bx,out)}
 /* ---------- despacho: lo hace la PC; la app manda la orden y muestra el progreso ---------- */
 const JK='dpJob';const rk=()=>Math.random().toString(36).slice(2,6);
 function barra(){let bar=$('oDBb');if(!bar){bar=el('div','track');bar.id='oDBb';bar.style.height='10px';const f=el('div','fill');f.id='oDBf';bar.append(f);$('oDB').after(bar)}bar.hidden=false;return bar}
