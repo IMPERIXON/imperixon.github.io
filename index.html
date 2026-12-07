@@ -454,7 +454,7 @@ async function carga(){if(!tok()){show(true);return}show(false);msg('Cargando…
    const rest=await Promise.all(Array.from({length:Math.max(0,np-1)},(_,i)=>api('/orders?page='+(i+2)+'&limit=200&'+rg(d))));return[r1,...rest].flatMap(lista)};
   const junta=a=>{const ids=new Set(a.map(o=>o.id));return a.concat((window._viejas||[]).filter(o=>!ids.has(o.id)))};
   const all0=await trae(2);const pen=await pq;const all=junta(all0);
-  if(Date.now()-(window._t7||0)>300000){window._t7=Date.now();trae(7).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();try{sinImprimir()}catch(e){}}).catch(()=>{window._t7=0})}
+  if(Date.now()-(window._t7||0)>900000){window._t7=Date.now();new Promise(z=>setTimeout(z,20000)).then(()=>trae(7)).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();setTimeout(()=>{try{sinImprimir()}catch(e){}},5000)}).catch(()=>{window._t7=0})}
   PEN=pen.filter(o=>!guia(o)).sort((a,b)=>new Date(oi(a).createdAt)-new Date(oi(b).createdAt));
   DES=all.filter(o=>guia(o)).sort((a,b)=>new Date(oi(b).dispatchedAt||0)-new Date(oi(a).dispatchedAt||0));
   const ids=new Set(all.map(o=>o.id));ALL=all.concat(PEN.filter(o=>!ids.has(o.id))).sort((a,b)=>new Date(oi(b).createdAt)-new Date(oi(a).createdAt));
@@ -759,10 +759,11 @@ if(!$('oDF').value)$('oDF').value=f2(new Date());if(!$('oRF').value)$('oRF').val
 $('oDF').onchange=()=>asegura($('oDF').value);$('oRF').onchange=()=>asegura($('oRF').value);
 try{pinta()}catch(e){}
 /* ---------- guías despachadas que no se imprimieron (no están en ningún lote) ---------- */
-const LIDS=new Map();let SIok=0;
-async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length)return;if(ocupado||LS.get(JK,null))return;
- try{const a=new Date(hoy0()-12*864e5),z=new Date(Date.now()+864e5);const r=await api('/batches?page=1&limit=100&dateFrom='+encodeURIComponent(a.toISOString())+'&dateTo='+encodeURIComponent(z.toISOString()));const bs=(r.data&&r.data.data)||[];
-  await Promise.all(bs.filter(b=>!LIDS.has(b.id)).map(b=>api('/batches/'+b.id).then(x=>{const d=x.data||{};LIDS.set(b.id,new Set([...(d.orderIds||[]),...(d.orders||[]).map(o=>o.id)]))}).catch(()=>{})));
+const LIDS=new Map(Object.entries(LS.get('lidsC',{})).map(([k,v])=>[k,new Set(v)]));let SIok=0,SIrun=false;
+async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length||SIrun)return;if(ocupado||LS.get(JK,null))return;SIrun=true;
+ try{const a=new Date(hoy0()-8*864e5),z=new Date(Date.now()+864e5);const r=await api('/batches?page=1&limit=100&dateFrom='+encodeURIComponent(a.toISOString())+'&dateTo='+encodeURIComponent(z.toISOString()));const bs=(r.data&&r.data.data)||[];
+  const nv=bs.filter(b=>!LIDS.has(b.id));for(let i=0;i<nv.length;i+=4)await Promise.all(nv.slice(i,i+4).map(b=>api('/batches/'+b.id).then(x=>{const d=x.data||{};LIDS.set(b.id,new Set([...(d.orderIds||[]),...(d.orders||[]).map(o=>o.id)]))}).catch(()=>{})));
+  if(nv.length){const keep=new Set(bs.map(b=>b.id));const o={};LIDS.forEach((v,k)=>{if(keep.has(k))o[k]=[...v]});LS.set('lidsC',o)}
   const en=new Set();LIDS.forEach(s=>s.forEach(i=>en.add(i)));const lim=Date.now()-15*60000;
   const fx=ordena(DES.filter(o=>guia(o)&&sh(o).labelUrl&&!recol(o)&&!en.has(o.id)&&new Date(oi(o).dispatchedAt||0).getTime()<lim));
   C.innerHTML='';if(!fx.length)return;const d=el('div','dv mal');d.style.marginTop='8px';
@@ -771,9 +772,9 @@ async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length)return;
   const bb=el('div','b');const v=el('button','sm','Ver guías');v.onclick=()=>{L.hidden=!L.hidden;v.textContent=L.hidden?'Ver guías':'Ocultar'};
   const p=el('button','pri','Imprimir y crear lote ('+fx.length+')');p.onclick=async()=>{if(!confirm('¿Imprimir '+fx.length+' guías en la LABEL 4 y crear un lote con ellas?'))return;p.disabled=true;p.textContent='Preparando…';
    try{if(await pdfDe(fx,'Guías sin imprimir'))await imprimir();const x=await crearLote(fx);p.textContent=x?'✓ Impresas · '+(x.batchNumber||'lote creado'):'Impresas (no se pudo crear el lote)';if(x&&x.id)LIDS.set(x.id,new Set(fx.map(o=>o.id)));setTimeout(sinImprimir,4000)}catch(e){p.disabled=false;p.textContent='Imprimir y crear lote ('+fx.length+')';alert('No se pudo: '+e.message)}};
-  bb.append(p,v);d.append(bb,L);C.append(d)}catch(e){}}
-window.addEventListener('focus',()=>{if(Date.now()-SIok>60000){SIok=Date.now();sinImprimir()}});
-{const c0=carga;carga=async function(){await c0();SIok=Date.now();sinImprimir()}}
+  bb.append(p,v);d.append(bb,L);C.append(d)}catch(e){}finally{SIrun=false}}
+window.addEventListener('focus',()=>{if(Date.now()-SIok>600000){SIok=Date.now();setTimeout(sinImprimir,15000)}});
+{const c0=carga;carga=async function(){await c0();if(Date.now()-SIok>120000){SIok=Date.now();setTimeout(sinImprimir,15000)}}}
 /* fechas con el día primero */
 function fechaDia(id){const i=$(id);if(!i||i.dataset.fd)return;i.dataset.fd=1;const w=el('div');w.style.cssText='position:relative;margin:'+(getComputedStyle(i).marginTop)+' 0 '+(getComputedStyle(i).marginBottom);const lb=el('div');lb.style.cssText='min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px';const tx=el('span');const ic=el('span','p','Cambiar');lb.append(tx,ic);i.before(w);w.append(lb,i);i.style.cssText='position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer';
  let u='';const pin=()=>{if(i.value===u)return;u=i.value;if(!u){tx.textContent='Elegir fecha';return}const[y,m,d]=u.split('-').map(Number);const t=new Date(y,m-1,d).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});tx.textContent=t.charAt(0).toUpperCase()+t.slice(1)};i.addEventListener('change',pin);i.addEventListener('input',pin);setInterval(pin,700);pin()}
