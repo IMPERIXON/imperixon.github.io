@@ -248,10 +248,10 @@ let D=null;
 
 function salidas(){const H=D.h;let pd={};try{pd=(window.PENDSAL&&window.PENDSAL())||{}}catch(e){pd={}}
  const MD={};Object.entries(H.d).forEach(([k,v])=>{const pr={};v[3].forEach(([i,q])=>{const n=H.P[i];pr[n]=(pr[n]||0)+q});MD[k]={g:v[0],u:v[1],pq:Object.fromEntries(Object.entries(v[2]).map(([a,b])=>[a,[b[0],b[1]]])),pr,pn:0}});
- Object.entries(pd).forEach(([k,v])=>{const m=MD[k]||(MD[k]={g:0,u:0,pq:{},pr:{},pn:0});m.g+=v.g;m.u+=v.u;m.pn+=v.g;Object.entries(v.pq).forEach(([a,b])=>{const z=m.pq[a]||(m.pq[a]=[0,0]);z[0]+=b[0];z[1]+=b[1]});Object.entries(v.pr).forEach(([n,q])=>{m.pr[n]=(m.pr[n]||0)+q})});
+ Object.entries(pd).forEach(([k,v])=>{MD[k]={g:v.g,u:v.u,pq:v.pq,pr:v.pr,pn:v.pn||0,dr:1}});
  const ks=Object.keys(MD).sort();const S=$('sD');const sel=S.value;S.innerHTML='';ks.slice().reverse().forEach(k=>{const o=el('option',null,fd(k)+' · '+N(MD[k].g)+' guías'+(MD[k].pn?' ('+N(MD[k].pn)+' sin cerrar)':''));o.value=k;S.append(o)});if(sel&&MD[sel])S.value=sel;S.onchange=salidas;
  const x=MD[S.value||ks[ks.length-1]];if(!x)return;$('sG').textContent=N(x.g);$('sU').textContent=N(x.u);const prs=Object.entries(x.pr);$('sP').textContent=prs.length;
- const Q=$('sQ');Q.innerHTML='';if(x.pn)Q.append(el('div','p',N(x.pn)+' de estas guías aún no están en el Excel: se registran al tocar Cerrar el día.'));const pq=Object.entries(x.pq).sort((a,b)=>b[1][0]-a[1][0]);const mq=Math.max(1,...pq.map(p=>p[1][0]));pq.forEach(([n,v])=>Q.append(bar(n,v[0],N(v[0])+' guías · '+N(v[1])+' u',mq)));
+ const Q=$('sQ');Q.innerHTML='';Q.append(el('div','p',(x.dr?'Datos de Drop (no depende del Excel)':'Datos del Excel')+(x.pn?' · '+N(x.pn)+' guías aún no están en el Excel: se registran al cerrar el día':'')));const pq=Object.entries(x.pq).sort((a,b)=>b[1][0]-a[1][0]);const mq=Math.max(1,...pq.map(p=>p[1][0]));pq.forEach(([n,v])=>Q.append(bar(n,v[0],N(v[0])+' guías · '+N(v[1])+' u',mq)));
  const R=$('sR');R.innerHTML='';const pr=prs.slice().sort((a,b)=>b[1]-a[1]);const mp=Math.max(1,...pr.map(p=>p[1]));pr.forEach(([n,q])=>R.append(bar(n,q,N(q)+' u',mp)))}
 const nz=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function inv(){const q=nz($('iQ').value).split(/\s+/).filter(Boolean);
@@ -782,6 +782,10 @@ async function asegura(F){const lim=f2(new Date(hoy0()-6*864e5));if(!F||F>=lim||
 if(!$('oDF').value)$('oDF').value=f2(new Date());if(!$('oRF').value)$('oRF').value=f2(new Date());
 $('oDF').onchange=()=>asegura($('oDF').value);$('oRF').onchange=()=>asegura($('oRF').value);
 try{pinta()}catch(e){}
+/* ---------- aviso de versión nueva ---------- */
+(()=>{const hv=async()=>{const t=await fetch('/index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());let h=0;for(let i=0;i<t.length;i+=7)h=(h*31+t.charCodeAt(i))|0;return h+':'+t.length};let base=null;hv().then(x=>base=x).catch(()=>{});
+ const chk=async()=>{if(!base||$('vNueva'))return;try{const n=await hv();if(n!==base){const d=el('div');d.id='vNueva';d.style.cssText='position:fixed;left:10px;right:10px;bottom:12px;z-index:70;background:#111827;color:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(0,0,0,.3)';const t=el('span',null,'Hay una versión nueva de la app');t.style.flex='1';const b=el('button',null,'Actualizar');b.style.cssText='background:#1f8a4c;color:#fff;border:0;border-radius:9px;min-height:38px;padding:0 14px';b.onclick=()=>location.reload();d.append(t,b);document.body.append(d)}}catch(e){}};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setInterval(chk,600000)})();
 /* ---------- guías despachadas que no se imprimieron (no están en ningún lote) ---------- */
 const LIDS=new Map(Object.entries(LS.get('lidsC',{})).map(([k,v])=>[k,new Set(v)]));let SIok=0,SIrun=false;
 async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length||SIrun)return;if(ocupado||LS.get(JK,null))return;SIrun=true;
@@ -800,10 +804,10 @@ async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length||SIrun)
 window.addEventListener('focus',()=>{if(Date.now()-SIok>600000){SIok=Date.now();setTimeout(sinImprimir,15000)}});
 function desdeCierre(){const cs=LS.get('cierres',{});const prev=Object.entries(cs).filter(([f])=>f<hoyS()).map(([,t])=>t);return prev.length?Math.max(...prev):hoy0()}
 window.PENDXL=()=>{const X=window.XLD;if(!X||!window.XLCODES)return null;const ex={};let n=0;const desde=desdeCierre();DES.forEach(o=>{if(!guia(o)||!oi(o).dispatchedAt||new Date(oi(o).dispatchedAt).getTime()<desde||enXL(o)||esCx(o))return;n++;(o.productSnapshots||[]).forEach(p=>{const k=String(X.name(p.productName||p.sku||'')).toLowerCase();ex[k]=(ex[k]||0)+(p.quantity||0)})});return{ex,n}};
-window.PENDSAL=()=>{const X=window.XLD;if(!window.XLCODES)return null;const out={};const desde=desdeCierre();const cs=cierres();
- DES.forEach(o=>{const d=oi(o).dispatchedAt;if(!guia(o)||!d||new Date(d).getTime()<desde||enXL(o)||esCx(o))return;const dt=new Date(d);let f=f2(dt);if(cs[f]&&dt.getTime()>=cs[f])f=f2(sigDia(dt));
+window.PENDSAL=()=>{const X=window.XLD;const out={};const cs=cierres();const ini=f2(new Date(hoy0()-(window._viejas?6:1)*864e5));
+ DES.forEach(o=>{const d=oi(o).dispatchedAt;if(!guia(o)||!d||esCx(o))return;const dt=new Date(d);let f=f2(dt);if(cs[f]&&dt.getTime()>=cs[f])f=f2(sigDia(dt));if(f<ini)return;
   const m=out[f]||(out[f]={g:0,u:0,pq:{},pr:{}});const car=parG(guia(o));let u=0;(o.productSnapshots||[]).forEach(p=>{const q=p.quantity||0;u+=q;const n=X?X.name(p.productName||p.sku||''):(p.productName||'');m.pr[n]=(m.pr[n]||0)+q});
-  m.g++;m.u+=u;const z=m.pq[car]||(m.pq[car]=[0,0]);z[0]++;z[1]+=u});return out};
+  m.g++;if(window.XLCODES&&!enXL(o))m.pn=(m.pn||0)+1;m.u+=u;const z=m.pq[car]||(m.pq[car]=[0,0]);z[0]++;z[1]+=u});return out};
 window.addEventListener('xlcodes',()=>setTimeout(()=>window.dispatchEvent(new Event('desact')),50));
 {const c0=carga;carga=async function(){await c0();window.dispatchEvent(new Event('desact'));if(Date.now()-SIok>120000){SIok=Date.now();setTimeout(sinImprimir,15000)}}}
 /* fechas con el día primero */
