@@ -49,7 +49,7 @@ textarea{width:100%;min-height:100px;background:var(--panel);color:var(--ink);bo
 <div class="row" style="flex-wrap:nowrap"><input id="oQ" type="search" placeholder="Buscar" autocomplete="off"><button id="oQS" style="flex:0 0 auto;min-height:40px" aria-label="Escanear guía">Escanear</button></div>
 <div class="dv" id="oPDF" hidden><div class="c" id="oPT"></div><div class="b" id="oPB" hidden><button class="pri" id="oPI">Imprimir en LABEL 4</button><button id="oPS">Compartir</button><button id="oPA">Abrir</button><button id="oPD">Descargar</button><button id="oPC">✕</button></div><p class="p" id="oPR"></p></div>
 <div id="opP"><button id="oRT" style="width:100%;margin-top:8px;text-align:left">Por producto ▾</button><div class="card" id="oRP" hidden></div><div class="row" style="margin-top:8px"><button id="oMS" class="sm">Marcar / desmarcar todas</button></div><div class="row" style="margin-top:8px"><button class="pri" id="oDS">Despachar seleccionadas (0)</button><button class="pri" id="oDT">Despachar todas</button></div><p class="msg" id="oDB"></p><div id="oDL"></div><div id="oLP"></div></div>
-<div id="opD" hidden><input id="oDF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><span hidden><button id="oVH"></button><button id="oVT"></button></span><div class="row" style="margin-top:8px"><button id="oPM">PDF de guías</button><button id="oXB">Registrar en Excel</button></div><p class="msg" id="oXR"></p><p class="p" id="oCD"></p><div id="oLD"></div></div>
+<div id="opD" hidden><div id="oSI"></div><input id="oDF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><span hidden><button id="oVH"></button><button id="oVT"></button></span><div class="row" style="margin-top:8px"><button id="oPM">PDF de guías</button><button id="oXB">Registrar en Excel</button></div><p class="msg" id="oXR"></p><p class="p" id="oCD"></p><div id="oLD"></div></div>
 <div id="opR" hidden><input id="oRF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><p class="p" id="oRC"></p><div id="oLR"></div></div><div id="opT" hidden><div id="oLT"></div></div>
 </div></section></div>
 <div class="wrap" id="pD" hidden>
@@ -345,7 +345,7 @@ function tarjeta(o,conCheck){const[t0,cl]=estado(o);const c=el('div','dv'+(cl?' 
  if(conCheck){const ck=document.createElement('input');ck.type='checkbox';ck.className='ck';ck.checked=SEL.has(o.id);ck.onchange=()=>{ck.checked?SEL.add(o.id):SEL.delete(o.id);botones()};top.append(ck)}
  const tit=el('div','c',guia(o)||prods(o)||'(sin productos)');tit.style.flex='1';top.append(tit,el('span','tag '+(cl==='mal'?'r':cl==='pen'?'a':'g'),t0));c.append(top);
  if(guia(o))c.append(el('div',null,prods(o)));
- c.append(el('div','p',['#'+oi(o).orderNumber,o.courierSnapshot&&o.courierSnapshot.name,oi(o).dispatchedAt?hm(oi(o).dispatchedAt):hm(oi(o).createdAt)].filter(Boolean).join(' · ')+(enXL(o)===false?' · falta en Excel':'')));
+ c.append(el('div','p',['#'+oi(o).orderNumber,o.courierSnapshot&&o.courierSnapshot.name,oi(o).dispatchedAt?hm(oi(o).dispatchedAt):hm(oi(o).createdAt)].filter(Boolean).join(' · ')));
  if(!guia(o)&&!(o.address&&o.address.stateId&&o.address.cityId))c.append(el('div','p','Falta departamento o ciudad: corrígela en Drop'));
  const b=el('div','b');
  if(!guia(o)&&String(oi(o).status)==='registered'){const bt=el('button','sm','Despachar');bt.disabled=ocupado;bt.onclick=()=>despacha([o.id]);b.append(bt)}
@@ -439,10 +439,10 @@ window.pintaLotesRonda=(L,dia,hx)=>{return true;if(!tok())return false;L.append(
 $('oLF').onchange=cargaLotes;
 function despHoy(){const h0=hoy0();return DES.filter(o=>oi(o).dispatchedAt&&new Date(oi(o).dispatchedAt).getTime()>=h0)}
 function pinta(){pintaRollo();
- $('osP').textContent='Pendientes '+N(PEN.length);$('osD').textContent='Despachadas '+N(DES.filter(o=>!recol(o)).length);$('osR').textContent='Recolectado';$('osT').textContent='Todas';
+ $('osP').textContent='Pendientes '+N(PEN.length);$('osD').textContent='Despachadas '+N(desDia($('oDF').value,false).length+desDia($('oDF').value,true).length);$('osR').textContent='Recolectado';$('osT').textContent='Todas';
  if(sub==='P'){resumenPend();lista_($('oLP'),filtro(PEN),true,$('oQ').value?'Ninguna pendiente coincide':'No hay órdenes pendientes')}
  if(sub==='D'){const D0=filtro(desDia($('oDF').value,false));$('oVH').setAttribute('aria-selected',vista==='hoy');$('oVT').setAttribute('aria-selected',vista!=='hoy');
-  $('oCD').textContent=N(D0.length)+' guías · '+N(D0.reduce((s,o)=>s+und(o),0))+' unidades';{const fx=DES.filter(o=>enXL(o)===false).length;$('oXB').textContent='Registrar en Excel ('+fx+')';$('oXB').disabled=!fx||!window.XLD}lista_($('oLD'),D0,false,'No hay guías despachadas sin recolectar ese día');$('oPM').disabled=!D0.some(o=>sh(o).labelUrl)}
+  {const tdia=desDia($('oDF').value,true).length;$('oCD').textContent=N(D0.length)+' guías · '+N(D0.reduce((s,o)=>s+und(o),0))+' unidades'+(tdia?' · '+N(tdia)+' más ya recolectadas (ver Recolectado)':'')}{const fx=DES.filter(o=>enXL(o)===false).length;$('oXB').textContent='Registrar en Excel ('+fx+')';$('oXB').disabled=!fx||!window.XLD}lista_($('oLD'),D0,false,'No hay guías despachadas sin recolectar ese día');$('oPM').disabled=!D0.some(o=>sh(o).labelUrl)}
  if(sub==='T')lista_($('oLT'),filtro(ALL),false,'No hay órdenes');
  if(sub==='R'){const R0=filtro(desDia($('oRF').value,true));$('oRC').textContent=N(R0.length)+' guías · '+N(R0.reduce((s,o)=>s+und(o),0))+' unidades · ya las recogió la paquetera';lista_($('oLR'),R0,false,'No hay guías recolectadas de lo despachado ese día')}
  botones()}
@@ -450,8 +450,11 @@ window.addEventListener('xlcodes',()=>{if(DES.length)pinta();revisaNuevos()});
 async function carga(){if(!tok()){show(true);return}show(false);msg('Cargando…');$('oR').disabled=true;
  try{const to=new Date();to.setHours(23,59,59,999);const rg=d=>'dateFrom='+encodeURIComponent(new Date(hoy0()-d*864e5).toISOString())+'&dateTo='+encodeURIComponent(to.toISOString());
   const pq=(async()=>{let pen=[];for(let p=1;p<=5;p++){const a=lista(await api('/orders?page='+p+'&limit=200&'+rg(60)+'&status=registered'));pen=pen.concat(a);if(a.length<200)break}return pen})();
-  const r1=await api('/orders?page=1&limit=200&'+rg(7));const np=Math.min(15,Math.ceil(((r1.data&&r1.data.total)||0)/200));
-  const rest=await Promise.all(Array.from({length:Math.max(0,np-1)},(_,i)=>api('/orders?page='+(i+2)+'&limit=200&'+rg(7))));const all=[r1,...rest].flatMap(lista);const pen=await pq;
+  const trae=async d=>{const r1=await api('/orders?page=1&limit=200&'+rg(d));const np=Math.min(15,Math.ceil(((r1.data&&r1.data.total)||0)/200));
+   const rest=await Promise.all(Array.from({length:Math.max(0,np-1)},(_,i)=>api('/orders?page='+(i+2)+'&limit=200&'+rg(d))));return[r1,...rest].flatMap(lista)};
+  const junta=a=>{const ids=new Set(a.map(o=>o.id));return a.concat((window._viejas||[]).filter(o=>!ids.has(o.id)))};
+  const all0=await trae(2);const pen=await pq;const all=junta(all0);
+  if(Date.now()-(window._t7||0)>300000){window._t7=Date.now();trae(7).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();try{sinImprimir()}catch(e){}}).catch(()=>{window._t7=0})}
   PEN=pen.filter(o=>!guia(o)).sort((a,b)=>new Date(oi(a).createdAt)-new Date(oi(b).createdAt));
   DES=all.filter(o=>guia(o)).sort((a,b)=>new Date(oi(b).dispatchedAt||0)-new Date(oi(a).dispatchedAt||0));
   const ids=new Set(all.map(o=>o.id));ALL=all.concat(PEN.filter(o=>!ids.has(o.id))).sort((a,b)=>new Date(oi(b).createdAt)-new Date(oi(a).createdAt));
@@ -522,18 +525,25 @@ const cierreAct=()=>{const c=LS.get(CK,null);return c&&c.activo&&c.fecha===hoyS(
 const fechaReg=f=>{const d=new Date(f||Date.now());const c=LS.get(CK,null);if(c&&c.activo&&f2(d)===c.fecha&&d.getTime()>=c.t)return sigDia(d);return d};
 function pintaCierre(){let b=$('oCiB'),p=$('oCiP');if(!b){b=el('button','sm');b.id='oCiB';$('oRa').after(b);p=el('p','p');p.id='oCiP';p.style.cssText='margin:4px 0 0;font-weight:600';$('oRo').parentNode.after(p)}
  const c=cierreAct();const fh=new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'});b.textContent=(c?'Reabrir el día ':'Cerrar el día ')+fh;p.textContent=c?'Día '+fh+' cerrado: lo que despaches se registra con fecha '+sigDia(new Date()).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'short'}):'';p.style.color=c?'var(--amb)':'';
- b.onclick=async()=>{const on=!cierreAct();if(!confirm(on?'¿Cerrar el día '+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+'? Lo que despaches desde ahora se registra en el Excel con fecha '+sigDia(new Date()).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'short'})+'.':'¿Reabrir el día '+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+'? Lo que despachaste con el día cerrado vuelve a la fecha de hoy en el Excel.'))return;
+ b.onclick=async()=>{const on=!cierreAct();if(on){if(!window.XLD){alert('Todavía no se ha leído el Excel. Espera a que arriba diga "Excel en vivo" y vuelve a tocar Cerrar el día.');return}
+  b.disabled=true;b.textContent='Revisando lo despachado…';try{await carga()}catch(e){}b.disabled=false;pintaCierre();
+  const cs=LS.get('cierres',{});const prev=Object.entries(cs).filter(([f])=>f<hoyS()).map(([,t])=>t);const desde=prev.length?Math.max(...prev):hoy0();
+  const dia=DES.filter(o=>guia(o)&&oi(o).dispatchedAt&&new Date(oi(o).dispatchedAt).getTime()>=desde);const falta=dia.filter(o=>!enXL(o));
+  if(!confirm('¿Cerrar el día '+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+'?\n\nSe registrarán en el Excel (SALIDA) '+falta.length+' guías ('+falta.reduce((s,o)=>s+und(o),0)+' unidades) con la fecha de hoy. Lo que despaches después se registra al cerrar el día siguiente.'))return;
+  const ser=(d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+25569)(new Date());
+  if(falta.length){b.disabled=true;b.textContent='Registrando en el Excel…';await registrarSalida(falta,ser);b.disabled=false;alert($('oXR').textContent||'Enviado al Excel')}}
+  if(!(on||confirm(on?'¿Cerrar el día '+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+'? Lo que despaches desde ahora se registra en el Excel con fecha '+sigDia(new Date()).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'short'})+'.':'¿Reabrir el día '+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+'? Lo que ya se registró en el Excel se queda; lo que despaches se registra al volver a cerrar.')))return;
   const c={fecha:hoyS(),t:Date.now(),activo:on};LS.set(CK,c);{const cs=LS.get('cierres',{});if(on)cs[c.fecha]=c.t;else delete cs[c.fecha];LS.set('cierres',cs)}pintaCierre();try{window.rondaR&&window.rondaR()}catch(e){}try{await manda(new TextEncoder().encode(JSON.stringify(Object.assign({tipo:'cierre'},c))),'cierre_'+Date.now(),'cierre',30000)}catch(e){alert('No se pudo avisar a la computadora: '+e.message)}}}
 const serial=f=>{const d=fechaReg(f);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+25569};
-async function registrarSalida(ords){const X=window.XLD,T=$('oXR');if(!X){T.textContent='Todavía no se ha leído el Excel. Espera a que arriba diga "Excel en vivo".';return}
- const fil=[];const gs=new Set();for(const o of ords){const g=guia(o);if(!g||enXL(o))continue;gs.add(g);for(const p of(o.productSnapshots||[]))fil.push([serial(oi(o).dispatchedAt),g,X.name(p.productName||p.sku||''),p.quantity||0])}
+async function registrarSalida(ords,ser){const X=window.XLD,T=$('oXR');if(!X){T.textContent='Todavía no se ha leído el Excel. Espera a que arriba diga "Excel en vivo".';return}
+ const fil=[];const gs=new Set();for(const o of ords){const g=guia(o);if(!g||enXL(o))continue;gs.add(g);for(const p of(o.productSnapshots||[]))fil.push([ser||serial(oi(o).dispatchedAt),g,X.name(p.productName||p.sku||''),p.quantity||0])}
  if(!fil.length){T.textContent='✓ Ya están todas en el Excel';return}
  const job='xl_salida_'+fstamp()+'_'+Math.random().toString(36).slice(2,6);T.textContent='Registrando '+gs.size+' guías en el Excel…';
  try{const a=await manda(new TextEncoder().encode(JSON.stringify({tipo:'salida',filas:fil})),job,'xl:'+job,240000);
   if(a){const r=a.split(':').slice(2).join(':');T.textContent=(/ERROR/.test(r)?'Excel: ':'✓ Excel: ')+r;if(!/ERROR/.test(r)&&window.XLCODES){gs.forEach(g=>window.XLCODES.add(g));pinta()}}
   else T.textContent='Enviado. Se registra cuando la computadora esté encendida.'}
  catch(e){T.textContent='No se pudo registrar: '+e.message}}
-$('oXB').onclick=()=>registrarSalida(DES.filter(o=>enXL(o)===false));
+$('oXB').onclick=()=>registrarSalida(DES.filter(o=>enXL(o)===false));$('oXB').hidden=true;
 $('oPI').onclick=imprimir;
 const descarga=()=>{if(PDF)bajar(new File([PDF.blob],PDF.nombre,{type:'application/pdf'}))};
 $('oPS').onclick=async()=>{if(!PDF)return;const f=new File([PDF.blob],PDF.nombre,{type:'application/pdf'});
@@ -568,7 +578,7 @@ async function despacha(ids){if(ocupado||!ids.length)return;{const lib=libres();
  const J='dp'+fstamp().replace(/[-_]/g,'')+rk();const t0=Math.floor(Date.now()/1000)-2;ocupado=true;pinta();$('oDL').innerHTML='';$('oDB').textContent='Mandando la orden a la computadora…';barra();pct(0,1);
  try{await enviar(new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids,nombres})),J);LS.set(JK,{J,t0,tot:ids.length,ids,ts:Date.now()});sigue()}
  catch(e){$('oDB').textContent='No se pudo avisar a la computadora ('+e.message+'). Despacho desde el teléfono…';despachaLocal(ids)}}
-let PASOS=['Orden enviada a la computadora','Despachando en Drop','Armando el PDF (cantidades y 4x4)','Imprimiendo en la LABEL 4','Registrando en el Excel','Creando el lote en Drop'];const PASOR='Corrigiendo órdenes con error';
+let PASOS=['Orden enviada a la computadora','Despachando en Drop','Armando el PDF (cantidades y 4x4)','Imprimiendo en la LABEL 4','Excel (se registra al cerrar el día)','Creando el lote en Drop'];const PASOR='Corrigiendo órdenes con error';
 function pintaPasos(P){if(P.r&&!PASOS.includes(PASOR))PASOS.splice(2,0,PASOR);if(!P.r&&PASOS.includes(PASOR))PASOS.splice(2,1);P=P.r?[P[0],P[1],P.r,P[2],P[3],P[4],P[5]]:P;let K=$('oDK');if(!K){K=el('div','card');K.id='oDK';$('oDB').after(K)}K.hidden=false;K.innerHTML='';PASOS.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');r.append(el('div','c',(s.e==='ok'?'✓ ':s.e==='err'?'✕ ':s.e==='warn'?'! ':s.e==='run'?'… ':'○ ')+t));if(s.x){const d=el('div','p',s.x);d.style.cssText='white-space:pre-line;overflow-wrap:anywhere;margin:2px 0 0 26px';r.append(d)}K.append(r)})}
 async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.ts>36e5*4){LS.set(JK,null);return}
  ocupado=true;botones();const B=$('oDB');barra();const{topic}=await deriva(await codigo(true));if(!topic){LS.set(JK,null);ocupado=false;return}
@@ -585,9 +595,9 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
   if(!ini&&(/falta Python/.test(err)||Date.now()/1000-st.t0>90)){LS.set(JK,null);B.textContent='La computadora no responde. Despacho desde el teléfono (no cierres la app)…';if($('oDK'))$('oDK').hidden=true;return despachaLocal(st.ids)}
   if(fin){if(!tFin)tFin=Date.now();pct(1,1);if(fin.f&&P[1].e==='ok')P[1].x=(P[1].x||'')+'';if(!pdf&&P[2].e!=='err')P[2]={e:fin.n?'ok':'warn',x:fin.n+' guías'};P[5]=fin.lote?{e:'ok',x:fin.lote}:{e:fin.n?'err':'warn',x:fin.n?'no se pudo crear':'sin guías'}}
   if(pdf||fin)P[3]=imp?{e:'ok',x:'impresas'}:(P[2].e==='err'?{e:'err',x:'no hay PDF'}:{e:'run'});
-  if(fin)P[4]=xl?{e:/ERROR/.test(xl)?'err':'ok',x:xl}:{e:'run'};
+  if(fin)P[4]={e:'ok',x:'pendiente para el cierre del día'};
   pintaPasos(P);
-  if(fin&&(imp||!fin.n||P[2].e==='err')&&(xl||!fin.n))break;
+  if(fin&&(imp||!fin.n||P[2].e==='err'))break;
   if(fin&&Date.now()-tFin>180000){if(P[3].e==='run')P[3]={e:'warn',x:'la computadora no confirmó'};if(P[4].e==='run')P[4]={e:'warn',x:'la computadora no confirmó'};pintaPasos(P);break}
   B.textContent=fin?'Terminando…':ini?'Trabajando en la computadora… puedes cerrar la app':'Esperando a la computadora…';
   await new Promise(z=>setTimeout(z,10000))}
@@ -608,7 +618,7 @@ async function despachaLocal(ids){ocupado=true;pinta();const B=$('oDB');const pe
   if(fail.length)$('oDL').append(el('div','p','No se despacharon: '+fail.slice(0,20).map(([i,m])=>{const o=PEN.find(x=>x.id===i);return(o?'#'+oi(o).orderNumber:i)+' → '+m}).join(' · ')))}
  catch(e){if(e.message!=='auth')B.textContent='No se pudo despachar: '+e.message}
  finally{ocupado=false;SEL.clear();await carga();const hechas=ordena(DES.filter(o=>pedido.has(o.id)&&sh(o).labelUrl));
-  if(hechas.length){B.textContent='✓ '+hechas.length+' despachadas · imprimiendo y registrando…';registrarSalida(hechas);const x=await crearLote(hechas);if(x&&x.id)$('oDL').append(tarjetaLote(x,true));if(await pdfDe(hechas,'Despacho '+hh(Date.now())))await imprimir();B.textContent='✓ Listo · '+hechas.length+' guías'+(x&&x.batchNumber?' · '+x.batchNumber:'')}}}
+  if(hechas.length){B.textContent='✓ '+hechas.length+' despachadas · imprimiendo…';const x=await crearLote(hechas);if(x&&x.id)$('oDL').append(tarjetaLote(x,true));if(await pdfDe(hechas,'Despacho '+hh(Date.now())))await imprimir();B.textContent='✓ Listo · '+hechas.length+' guías'+(x&&x.batchNumber?' · '+x.batchNumber:'')}}}
 /* ---------- login ---------- */
 $('oB').onclick=async()=>{const em=$('oU').value.trim(),pw=$('oW').value;if(!em||!pw){$('oE').textContent='Escribe correo y contraseña';return}
  $('oB').disabled=true;$('oE').textContent='Entrando…';
@@ -647,8 +657,9 @@ function escaner(o){cierraEsc();
  const v=document.createElement('video');v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
  const tt=el('div',null,o.titulo||'Escanear guía');tt.style.cssText='position:absolute;top:12px;left:12px;right:12px;background:rgba(20,20,20,.8);border-radius:18px;padding:8px 14px;font-weight:700;text-align:center';
  const fr=el('div');fr.style.cssText='position:absolute;left:7%;right:7%;top:24%;height:24%;border:3px solid rgba(255,255,255,.9);border-radius:20px';
- const info=el('div');info.style.cssText='position:absolute;left:5%;right:5%;top:51%;background:rgba(0,0,0,.72);border-radius:12px;padding:10px;text-align:center;max-height:32%;overflow:auto';
- const l1=el('div','c','Apunta al código de barras');l1.style.fontSize='17px';const l2=el('div','p');l2.style.color='#ddd';const sg=el('div','b');sg.style.justifyContent='center';info.append(l1,l2,sg);
+ const info=el('div');info.style.cssText='position:absolute;left:5%;right:5%;top:51%;bottom:84px;background:rgba(0,0,0,.72);border-radius:12px;padding:10px;text-align:center;overflow:auto';
+ const l1=el('div','c','Apunta al código de barras');l1.style.fontSize='17px';const l2=el('div','p');l2.style.color='#ddd';const sg=el('div','b');sg.style.justifyContent='center';const rs=el('div');rs.style.cssText='margin-top:8px;text-align:left;font-size:13px';info.append(l1,l2,sg,rs);
+ const pintaRes=()=>{if(!o.resumen)return;rs.innerHTML='';try{o.resumen().forEach(([a,b,fin])=>{const d=el('div');d.style.cssText='display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid rgba(255,255,255,.15)'+(fin?';font-weight:700':'');d.append(el('span',null,a),el('span',null,b));rs.append(d)})}catch(e){}};pintaRes();
  const bot=el('div');bot.style.cssText='position:absolute;left:10px;right:10px;bottom:18px;display:flex;gap:8px';
  const bF=el('button',null,'Leer guía dañada'),bE=el('button',null,'Escribir'),bL=el('button',null,'LISTO');
  [bF,bE].forEach(b=>b.style.cssText='flex:1;min-height:50px;border-radius:14px;background:rgba(255,255,255,.92);color:#111;border:0');bL.style.cssText='flex:1.2;min-height:50px;border-radius:14px;background:#16a34a;color:#fff;border:0;font-size:17px';
@@ -656,9 +667,9 @@ function escaner(o){cierraEsc();
  const st={W,v,stream:null,loop:null,rd:null,last:'',lt:0,busy:false,alCerrar:o.alCerrar};ESC=st;
  const flash=ok=>{fr.style.borderColor=ok?'#5fd35f':'#ef4444';fr.style.boxShadow='0 0 0 8px '+(ok?'rgba(95,211,95,.35)':'rgba(239,68,68,.35)');setTimeout(()=>{fr.style.borderColor='rgba(255,255,255,.9)';fr.style.boxShadow='none'},600)};
  const tono=ok=>{try{const a=window._ac||(window._ac=new AudioContext());const x=a.createOscillator(),g=a.createGain();x.frequency.value=ok?1600:300;g.gain.value=.2;x.connect(g);g.connect(a.destination);x.start();x.stop(a.currentTime+(ok?.1:.4))}catch(e){}try{navigator.vibrate&&navigator.vibrate(ok?60:[150,70,150])}catch(e){}};
- const entrega=async raw=>{if(!raw||ESC!==st)return;const k=gk(raw);if(k===st.last&&Date.now()-st.lt<2500)return;st.last=k;st.lt=Date.now();
+ const entrega=async raw=>{if(!raw||ESC!==st)return;const k=gk(raw);if(k===st.last&&Date.now()-st.lt<6000){st.lt=Date.now();return}st.last=k;st.lt=Date.now();
   let r;try{r=await o.onCode(raw)}catch(e){r={ok:false,txt:String(raw),sub:e.message}}r=r||{ok:true,txt:raw};
-  l1.textContent=r.txt||raw;l2.textContent=r.sub||'';sg.innerHTML='';flash(r.ok);tono(r.ok);if(o.unaVez&&r.ok)setTimeout(cierraEsc,300)};
+  l1.textContent=r.txt||raw;l2.textContent=r.sub||'';sg.innerHTML='';pintaRes();flash(r.ok);tono(r.ok);if(o.unaVez&&r.ok)setTimeout(cierraEsc,300)};
  bL.onclick=cierraEsc;
  bE.onclick=()=>{const t=prompt('Escribe la guía (o solo los últimos dígitos)');if(t){st.last='';entrega(t.trim())}};
  bF.onclick=async()=>{if(st.busy)return;if(!window.leeGuiaFoto){l1.textContent='El lector de fotos no está listo';return}st.busy=true;bF.disabled=true;l1.textContent='Leyendo la guía…';l2.textContent='Mantén la guía quieta';sg.innerHTML='';
@@ -679,7 +690,8 @@ const btnBusca=(inp,id,cands)=>{const b=$(id);if(!b||!inp)return;b.onclick=()=>e
 btnBusca($('oQ'),'oQS',()=>ALL.map(guia).filter(Boolean));btnBusca($('q'),'qS',()=>[]);
 /* ---------- preparar salida ---------- */
 const PF=()=>$('oLF').value||f2(new Date());
-const pGet=f=>{const x=LS.get('prepSal_'+f,null)||{};x.g=x.g||{};x.ent=x.ent||{};x.fuera=x.fuera||[];return x};const pSet=(f,x)=>LS.set('prepSal_'+f,x);
+function resPrep(){const S=pGet(PFE||PF());let T=0,V=0;const f=PL.map(b=>{const gs=LOTC.get(b.id).gs;const n=gs.filter(g=>S.g[g.k]).length;T+=gs.length;V+=n;return[(b.batchNumber||'Lote')+(S.ent[b.id]?' · entregado':''),n+' / '+gs.length]});f.push(['Total',V+' / '+T,1]);return{T,V,f}}
+const pGet=f=>{const x=LS.get('prepSal_'+f,null)||{};x.g=x.g||{};x.ent=x.ent||{};x.fuera=x.fuera||[];x.rep=x.rep||{};return x};const pSet=(f,x)=>LS.set('prepSal_'+f,x);
 const LOTC=new Map();let PL=[],PIDX=new Map(),PFE=null,PT=0;
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
  await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,gs:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({k:gk(o.shipmentNumber),c:o.shipmentNumber,p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', ')}))})}));
@@ -691,32 +703,34 @@ async function prepScan(raw){const f=PFE;const S=pGet(f);let k=gk(raw);
  if(!h){if(!S.fuera.includes(k)){S.fuera.push(k);pSet(f,S)}pintaPrep();return{ok:false,txt:gfull(k),sub:'No pertenece a ningún lote del '+fd2(f)}}
  const b=h.b,L=LOTC.get(b.id),nm=b.batchNumber||'Lote';
  if(S.ent[b.id])return{ok:false,txt:h.g.c,sub:'Ese lote ('+nm+') ya se entregó'};
- const ya=!!S.g[k];if(!ya){S.g[k]={l:b.id,t:Date.now()};pSet(f,S)}
+ if(S.g[k]){S.rep[k]=(S.rep[k]||1)+1;pSet(f,S);pintaPrep();return{ok:false,txt:'REPETIDA · '+h.g.c,sub:'Ya se escaneó a las '+hh(S.g[k].t)+' ('+nm+'). Van '+S.rep[k]+' lecturas: revisa si hay dos etiquetas iguales.'}}
+ S.g[k]={l:b.id,t:Date.now()};pSet(f,S);
  const n=L.gs.filter(g=>S.g[g.k]).length,t=L.gs.length;pintaPrep();
- return{ok:true,txt:h.g.c+(ya?' (ya estaba)':''),sub:nm+': '+n+' de '+t+(n===t?' · completo':'')+' · '+h.g.p}}
+ return{ok:true,txt:h.g.c,sub:nm+': '+n+' de '+t+(n===t?' · completo':'')+' · '+h.g.p}}
 function filaPrep(b,S){const gs=LOTC.get(b.id).gs,n=gs.filter(g=>S.g[g.k]).length,t=gs.length;const d=el('div','dv'+(n===t?'':' pen'));if(n&&n<t)d.style.borderLeftColor='var(--amb)';
- const top=el('div','b');top.style.marginTop='0';const nm=el('div','c',(b.batchNumber||'Lote')+' · '+hh(b.createdAt));nm.style.flex='1';top.append(nm,el('span','tag '+(n===t?'g':n?'a':''),n===t?'Completo':n?'Faltan '+(t-n):'Sin empezar'));
+ const top=el('div','b');top.style.marginTop='0';const nm=el('div','c',(b.batchNumber||'Lote')+' · '+hh(b.createdAt));nm.style.flex='1';const en=!!S.ent[b.id];top.append(nm,el('span','tag '+(en||n===t?'g':n?'a':''),en?'Entregado':n===t?'Completo':n?'Faltan '+(t-n):'Sin empezar'));if(en)d.style.opacity='.75';
  const tr=el('div','track');const fi=el('div','fill'+(n===t?'':' a'));fi.style.width=(t?100*n/t:0)+'%';tr.append(fi);
  const det=el('div');det.hidden=true;const v=el('button','sm','Ver guías');v.onclick=()=>{det.hidden=!det.hidden;v.textContent=det.hidden?'Ver guías':'Ocultar'};
  gs.slice().sort((a,c)=>!!S.g[a.k]-!!S.g[c.k]).forEach(g=>{const r=el('div','bar'),tt=el('div','t');const ok=!!S.g[g.k];tt.append(el('span',null,(ok?'✓ ':'○ ')+g.c));r.append(tt,el('div','p',g.p));if(ok){r.style.opacity='.55';r.onclick=()=>{if(confirm('¿Quitar '+g.c+' de lo escaneado?')){const S2=pGet(PFE);delete S2.g[g.k];pSet(PFE,S2);pintaPrep()}}}det.append(r)});
- const bb=el('div','b');bb.append(el('span','p',n+' de '+t+' guías'),v);bb.firstChild.style.flex='1';d.append(top,tr,bb,det);return d}
+ const bb=el('div','b');bb.append(el('span','p',n+' de '+t+' guías'),v);bb.firstChild.style.flex='1';if(S.ent[b.id]){const u=el('button','sm','Deshacer entrega');u.onclick=()=>{const S2=pGet(PFE);delete S2.ent[b.id];pSet(PFE,S2);pintaPrep()};bb.append(u)}d.append(top,tr,bb,det);return d}
 function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;const f=PFE||PF();const S=pGet(f);P.innerHTML='';
  const hd=el('div','b');hd.style.marginTop='0';const h=el('div','c','Preparar salida · '+fd2(f));h.style.flex='1';const x=el('button','sm','Cerrar');x.onclick=()=>{P.hidden=true;$('rPS').hidden=false};hd.append(h,x);P.append(hd);
  const pend=PL.filter(b=>!S.ent[b.id]),ent=PL.filter(b=>S.ent[b.id]);
- let tot=0,esc=0;pend.forEach(b=>{const gs=LOTC.get(b.id).gs;tot+=gs.length;esc+=gs.filter(g=>S.g[g.k]).length});
- const kp=el('div','kp');[[esc,'escaneadas'],[tot-esc,'faltan'],[pend.length,'lotes por entregar']].forEach(([n,t])=>{const d=el('div');d.append(el('b',null,N(n)),document.createTextNode(t));kp.append(d)});P.append(kp);
- const bS=el('button','pri','Iniciar verificación');bS.style.cssText='width:100%;min-height:46px;font-size:14px';bS.disabled=!pend.length;bS.onclick=()=>escaner({titulo:'Verificación de salida · escanea cada guía',onCode:prepScan,cands:()=>[...PIDX.keys()].map(gfull),alCerrar:()=>pintaPrep()});P.append(bS);
+ const RS=resPrep(),tot=RS.T,esc=RS.V;
+ const kp=el('div','kp');[[tot,'guías · '+PL.length+(PL.length===1?' lote':' lotes')],[esc,'verificadas'],[tot-esc,'faltan']].forEach(([n,t])=>{const d=el('div');d.append(el('b',null,N(n)),document.createTextNode(t));kp.append(d)});P.append(kp);if(tot){const C=el('div','card'),rr=el('div','bar'),tt=el('div','t');tt.append(el('b',null,'Total del día'),el('b',null,N(esc)+' de '+N(tot)+' guías'));const tr=el('div','track');const fi=el('div','fill'+(esc>=tot?'':' a'));fi.style.width=(100*esc/tot)+'%';tr.append(fi);rr.append(tt,tr);C.append(rr);P.append(C)}
+ const bS=el('button','pri','Iniciar verificación');bS.style.cssText='width:100%;min-height:46px;font-size:14px';bS.disabled=!pend.length;bS.onclick=()=>escaner({titulo:'Verificación de salida · escanea cada guía',onCode:prepScan,cands:()=>[...PIDX.keys()].map(gfull),alCerrar:()=>pintaPrep(),resumen:()=>resPrep().f});P.append(bS);
  const r=el('div','row');r.style.cssText='margin-top:8px;flex-wrap:nowrap';const inp=el('input');inp.placeholder='Escribe la guía o usa un lector';inp.autocomplete='off';const ad=el('button',null,'Agregar');ad.style.flex='0 0 auto';
  const m=el('p','msg');m.id='rpM';
  const go=async()=>{const v=inp.value.trim();if(!v)return;inp.value='';const z=await prepScan(v);const mm=$('rpM');if(mm){mm.textContent=(z.ok?'✓ ':'✗ ')+z.txt+' · '+z.sub;mm.style.color=z.ok?'var(--go)':'var(--stop)'}const i2=$('rpI');if(i2)i2.focus()};
  inp.id='rpI';ad.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};r.append(inp,ad);P.append(r,m);
  if(!PL.length)P.append(el('div','p','No hay lotes en Drop para el '+fd2(f)+'.'));
- pend.forEach(b=>P.append(filaPrep(b,S)));
+ PL.forEach(b=>P.append(filaPrep(b,S)));
+ {const rk=Object.keys(S.rep);if(rk.length){const d=el('div','dv mal');d.append(el('div','c',rk.length+(rk.length===1?' guía repetida':' guías repetidas')),el('div','p',rk.map(k=>gfull(k)+' ×'+S.rep[k]).join(', ')));const bb=el('div','b');const c=el('button','sm','Limpiar aviso');c.onclick=()=>{const S2=pGet(f);S2.rep={};pSet(f,S2);pintaPrep()};bb.append(c);d.append(bb);P.append(d)}}
  if(S.fuera.length){const d=el('div','dv mal');d.append(el('div','c',S.fuera.length+(S.fuera.length===1?' guía escaneada no es':' guías escaneadas no son')+' de estos lotes'),el('div','p',S.fuera.map(gfull).join(', ')));const bb=el('div','b');const c=el('button','sm','Limpiar');c.onclick=()=>{const S2=pGet(f);S2.fuera=[];pSet(f,S2);pintaPrep()};bb.append(c);d.append(bb);P.append(d)}
  const bT=el('button','pri','Terminar verificación');bT.style.cssText='width:100%;min-height:46px;margin-top:8px;background:#1f8a4c;border-color:#1f8a4c';bT.disabled=!pend.length;bT.onclick=terminaPrep;
  const bN=el('button','sm','Actualizar lotes');bN.style.marginTop='8px';bN.onclick=async()=>{bN.disabled=true;bN.textContent='Buscando…';try{await cargaPrep()}catch(e){}pintaPrep()};
  P.append(bT,bN);if(res)P.append(res);
- if(ent.length){P.append(el('h2',null,'Ya entregados'));ent.forEach(b=>{const rr=el('div','b');const s=el('span','p','✓ '+(b.batchNumber||'Lote')+' · '+LOTC.get(b.id).gs.length+' guías · '+hh(S.ent[b.id]));s.style.flex='1';const u=el('button','sm','Deshacer');u.onclick=()=>{const S2=pGet(f);delete S2.ent[b.id];pSet(f,S2);pintaPrep()};rr.append(s,u);P.append(rr)})}}
+}
 function terminaPrep(){const f=PFE;const S=pGet(f);const pend=PL.filter(b=>!S.ent[b.id]);const now=Date.now();
  const comp=[],parc=[],nada=[];pend.forEach(b=>{const gs=LOTC.get(b.id).gs;const fal=gs.filter(g=>!S.g[g.k]);if(!fal.length)comp.push(b);else if(fal.length<gs.length)parc.push([b,fal]);else nada.push([b,fal])});
  comp.forEach(b=>S.ent[b.id]=now);pSet(f,S);
@@ -727,6 +741,7 @@ function terminaPrep(){const f=PFE;const S=pGet(f);const pend=PL.filter(b=>!S.en
   const bb=el('div','b');const e=el('button','sm','Entregar así (faltan '+fal.length+')');e.onclick=()=>{if(!confirm('¿Dar '+(b.batchNumber||'el lote')+' por entregado aunque faltan '+fal.length+' guías?'))return;const S2=pGet(f);S2.ent[b.id]=Date.now();pSet(f,S2);pintaPrep()};bb.append(e);d.append(bb);R.append(d)});
  if(nada.length)R.append(el('div','p','Pendientes para la próxima verificación: '+nada.map(([b,fal])=>(b.batchNumber||'Lote')+' ('+fal.length+' guías)').join(', ')));
  if(S.fuera.length)R.append(el('div','p','Escaneadas fuera de lote: '+S.fuera.map(gfull).join(', ')));
+ {const rk=Object.keys(S.rep);if(rk.length)R.append(el('div','p','Repetidas: '+rk.map(k=>gfull(k)+' ×'+S.rep[k]).join(', ')))}
  try{navigator.vibrate&&navigator.vibrate(parc.length?[200,80,200]:80)}catch(e){}
  pintaPrep(R);R.scrollIntoView({behavior:'smooth',block:'start'})}
 $('rPS').onclick=async()=>{if(!tok()){alert('Primero entra a Drop en la pestaña Drop.');return}const P=$('rPrep');P.hidden=false;$('rPS').hidden=true;P.innerHTML='';P.append(el('div','p','Cargando lotes y guías de Drop…'));
@@ -743,5 +758,21 @@ async function asegura(F){const lim=f2(new Date(hoy0()-6*864e5));if(!F||F>=lim||
 if(!$('oDF').value)$('oDF').value=f2(new Date());if(!$('oRF').value)$('oRF').value=f2(new Date());
 $('oDF').onchange=()=>asegura($('oDF').value);$('oRF').onchange=()=>asegura($('oRF').value);
 try{pinta()}catch(e){}
+/* ---------- guías despachadas que no se imprimieron (no están en ningún lote) ---------- */
+const LIDS=new Map();let SIok=0;
+async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length)return;if(ocupado||LS.get(JK,null))return;
+ try{const a=new Date(hoy0()-12*864e5),z=new Date(Date.now()+864e5);const r=await api('/batches?page=1&limit=100&dateFrom='+encodeURIComponent(a.toISOString())+'&dateTo='+encodeURIComponent(z.toISOString()));const bs=(r.data&&r.data.data)||[];
+  await Promise.all(bs.filter(b=>!LIDS.has(b.id)).map(b=>api('/batches/'+b.id).then(x=>{const d=x.data||{};LIDS.set(b.id,new Set([...(d.orderIds||[]),...(d.orders||[]).map(o=>o.id)]))}).catch(()=>{})));
+  const en=new Set();LIDS.forEach(s=>s.forEach(i=>en.add(i)));const lim=Date.now()-15*60000;
+  const fx=ordena(DES.filter(o=>guia(o)&&sh(o).labelUrl&&!recol(o)&&!en.has(o.id)&&new Date(oi(o).dispatchedAt||0).getTime()<lim));
+  C.innerHTML='';if(!fx.length)return;const d=el('div','dv mal');d.style.marginTop='8px';
+  d.append(el('div','c',N(fx.length)+(fx.length===1?' guía despachada no se imprimió':' guías despachadas no se imprimieron')),el('div','p','Están despachadas en Drop pero no salieron en ninguna impresión (no están en ningún lote).'));
+  const L=el('div');L.hidden=true;fx.forEach(o=>{const rr=el('div','bar'),t=el('div','t');t.append(el('span',null,guia(o)),el('b',null,fd2(f2(new Date(oi(o).dispatchedAt)))));rr.append(t,el('div','p',prods(o)));L.append(rr)});
+  const bb=el('div','b');const v=el('button','sm','Ver guías');v.onclick=()=>{L.hidden=!L.hidden;v.textContent=L.hidden?'Ver guías':'Ocultar'};
+  const p=el('button','pri','Imprimir y crear lote ('+fx.length+')');p.onclick=async()=>{if(!confirm('¿Imprimir '+fx.length+' guías en la LABEL 4 y crear un lote con ellas?'))return;p.disabled=true;p.textContent='Preparando…';
+   try{if(await pdfDe(fx,'Guías sin imprimir'))await imprimir();const x=await crearLote(fx);p.textContent=x?'✓ Impresas · '+(x.batchNumber||'lote creado'):'Impresas (no se pudo crear el lote)';if(x&&x.id)LIDS.set(x.id,new Set(fx.map(o=>o.id)));setTimeout(sinImprimir,4000)}catch(e){p.disabled=false;p.textContent='Imprimir y crear lote ('+fx.length+')';alert('No se pudo: '+e.message)}};
+  bb.append(p,v);d.append(bb,L);C.append(d)}catch(e){}}
+window.addEventListener('focus',()=>{if(Date.now()-SIok>60000){SIok=Date.now();sinImprimir()}});
+{const c0=carga;carga=async function(){await c0();SIok=Date.now();sinImprimir()}}
 }
 </script></body></html>
