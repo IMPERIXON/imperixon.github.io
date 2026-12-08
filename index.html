@@ -41,16 +41,16 @@ textarea{width:100%;min-height:100px;background:var(--panel);color:var(--ink);bo
 <div class="wrap" style="padding-bottom:0"><nav class="tabs"><button id="tR" aria-selected="true">Ronda</button><button id="tO">Drop</button><button id="tS">Salidas</button><button id="tI">Inventario</button><button id="tD">Devoluciones</button></nav><p class="p" id="xS" style="text-align:center;margin:2px 0 0;cursor:pointer"></p>
 <section id="pR"><h1>Altamira · Despachos</h1><p class="msg" id="mR"></p><div class="card" id="cR"></div><button class="pri" id="rPS" style="width:100%;min-height:46px;font-size:14px;margin-top:6px;letter-spacing:.2px">Preparar salida</button><div class="card" id="rPrep" hidden style="padding:10px 12px"></div><h2>Lotes</h2><input id="oLF" type="date" aria-label="Fecha de los lotes" style="margin-bottom:6px"><div id="oLL"></div><select id="rD" hidden></select><div id="cL" hidden></div></section>
 <section id="pS" hidden><select id="sD" aria-label="Día"></select><div class="kp"><div><b id="sG">0</b>guías</div><div><b id="sU">0</b>unidades</div><div><b id="sP">0</b>productos</div></div><h2>Por paquetera</h2><div class="card" id="sQ"></div><h2>Productos</h2><div class="card" id="sR"></div></section>
-<section id="pI" hidden><input id="iQ" type="search" placeholder="Buscar producto" autocomplete="off"><p class="p" id="iC"></p><div class="card" id="iL"></div></section><section id="pO" hidden><style>#pO .sub{display:flex;gap:4px;margin:10px 0}#pO .sub button{flex:1;min-height:36px;font-size:11.5px;padding:0 3px;border:1px solid var(--line);background:var(--soft);color:#374151;border-radius:9px;font-weight:600}#pO .sub button[aria-selected=true],#pO .row button[aria-selected=true]{background:#1f8a4c;border-color:#1f8a4c;color:#fff;font-weight:700;box-shadow:0 2px 5px rgba(31,138,76,.3)}#pO .hd{display:flex;align-items:center;gap:6px}#pO .hd h1{flex:1;margin:4px 0}#oPDF{border-left-color:#2563eb}#oRT{background:var(--panel);font-weight:500}#oLF{margin-bottom:6px}</style>
+<section id="pI" hidden><input id="iQ" type="search" placeholder="Buscar producto" autocomplete="off"><p class="p" id="iC"></p><div class="card" id="iL"></div></section><section id="pO" hidden><style>#pO .sub{display:flex;gap:4px;margin:10px 0}#pO .sub button{flex:1 1 auto;min-height:38px;font-size:10.5px;line-height:1.15;padding:0 4px;border:1px solid var(--line);background:var(--soft);color:#374151;border-radius:9px;font-weight:600}#pO .sub button[aria-selected=true],#pO .row button[aria-selected=true]{background:#1f8a4c;border-color:#1f8a4c;color:#fff;font-weight:700;box-shadow:0 2px 5px rgba(31,138,76,.3)}#pO .hd{display:flex;align-items:center;gap:6px}#pO .hd h1{flex:1;margin:4px 0}#oPDF{border-left-color:#2563eb}#oRT{background:var(--panel);font-weight:500}#oLF{margin-bottom:6px}</style>
 <div class="hd"><h1>Drop</h1><button id="oR" class="sm">↻ Actualizar</button><button id="oX" class="sm">Salir</button></div>
 <div id="oLogin" hidden><p class="p">Entra con tu cuenta de Drop. La contraseña no se guarda: solo queda abierta la sesión en este teléfono.</p><input id="oU" type="email" placeholder="Correo de Drop" autocomplete="username"><div style="height:8px"></div><input id="oW" type="password" placeholder="Contraseña" autocomplete="current-password"><div style="height:8px"></div><button class="pri" id="oB" style="width:100%">Entrar a Drop</button><p class="msg" id="oE"></p></div>
 <div id="oMain" hidden><div class="kp"><div><b id="oP">–</b>pendientes</div><div><b id="oF">–</b>unidades pend.</div><div><b id="oH">–</b>despachadas hoy</div></div><p class="msg" id="oM"></p><div class="b" style="margin:4px 0 0"><span class="p" id="oRo" style="flex:1"></span><button class="sm" id="oRc">Cambié de rollo</button><button class="sm" id="oRa">Ajustar</button></div>
-<div class="sub"><button id="osP">Pendientes</button><button id="osD">Despachadas</button><button id="osR">Recolectado</button><button id="osT">Todas</button></div>
+<div class="sub"><button id="osP">Pendientes</button><button id="osD">Despachadas</button><button id="osR">Recolectado</button><button id="osC">Canceladas</button><button id="osT">Todas</button></div>
 <div class="row" style="flex-wrap:nowrap"><input id="oQ" type="search" placeholder="Buscar" autocomplete="off"><button id="oQS" style="flex:0 0 auto;min-height:40px" aria-label="Escanear guía">Escanear</button></div>
 <div class="dv" id="oPDF" hidden><div class="c" id="oPT"></div><div class="b" id="oPB" hidden><button class="pri" id="oPI">Imprimir en LABEL 4</button><button id="oPS">Compartir</button><button id="oPA">Abrir</button><button id="oPD">Descargar</button><button id="oPC">✕</button></div><p class="p" id="oPR"></p></div>
 <div id="opP"><button id="oRT" style="width:100%;margin-top:8px;text-align:left">Por producto ▾</button><div class="card" id="oRP" hidden></div><div class="row" style="margin-top:8px"><button id="oMS" class="sm">Marcar / desmarcar todas</button></div><div class="row" style="margin-top:8px"><button class="pri" id="oDS">Despachar seleccionadas (0)</button><button class="pri" id="oDT">Despachar todas</button></div><p class="msg" id="oDB"></p><div id="oDL"></div><div id="oLP"></div></div>
 <div id="opD" hidden><div id="oSI"></div><input id="oDF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><span hidden><button id="oVH"></button><button id="oVT"></button></span><div class="row" style="margin-top:8px"><button id="oPM">PDF de guías</button><button id="oXB">Registrar en Excel</button></div><p class="msg" id="oXR"></p><p class="p" id="oCD"></p><div id="oLD"></div></div>
-<div id="opR" hidden><input id="oRF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><p class="p" id="oRC"></p><div id="oLR"></div></div><div id="opT" hidden><div id="oLT"></div></div>
+<div id="opC" hidden><p class="p" id="oCC"></p><div id="oLC"></div></div><div id="opR" hidden><input id="oRF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><p class="p" id="oRC"></p><div id="oLR"></div></div><div id="opT" hidden><div id="oLT"></div></div>
 </div></section></div>
 <div class="wrap" id="pD" hidden>
 <h1>Escáner de devoluciones</h1>
@@ -255,10 +255,10 @@ function salidas(){const H=D.h;let pd={};try{pd=(window.PENDSAL&&window.PENDSAL(
  const R=$('sR');R.innerHTML='';const pr=prs.slice().sort((a,b)=>b[1]-a[1]);const mp=Math.max(1,...pr.map(p=>p[1]));pr.forEach(([n,q])=>R.append(bar(n,q,N(q)+' u',mp)))}
 const nz=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function inv(){const q=nz($('iQ').value).split(/\s+/).filter(Boolean);
- let pv=null,base=D.inv.i;const exc={};try{pv=(window.PENDXL&&window.INVF)?window.PENDXL():null;if(pv&&pv.n){base=window.INVF(pv.ex);D.inv.i.forEach(r=>exc[r[0]]=r[1])}}catch(e){pv=null;base=D.inv.i}
+ let pv=null,base=D.inv.i;const exc={};try{pv=window.PENDXL?window.PENDXL():null;if(pv&&pv.n){base=window.INVF?window.INVF(pv.ex):D.inv.i.map(r=>[r[0],r[1]-(pv.ex[String(r[0]).toLowerCase().trim()]||0),r[2],r[3]]).sort((a,b)=>a[1]-b[1]);D.inv.i.forEach(r=>exc[r[0]]=r[1])}}catch(e){pv=null;base=D.inv.i}
  const it=base.filter(r=>{const n=nz(r[0]),c=n.replace(/\s/g,'');return q.every(w=>n.includes(w)||c.includes(w))});const L=$('iL');L.innerHTML='';
  it.forEach(([n,s,ini,h])=>{const c=s<=0?'r':s<100?'a':'g';const r=bar(n,s,N(s),Math.max(1,ini),c==='g'?'':c,el('span','tag '+c,s<=0?'Agotado':s<100?'Bajo':'OK'));r.append(el('div','p','Inicial '+N(ini)+(exc[n]!=null&&exc[n]!==s?' · en Excel '+N(exc[n])+' · despachado sin cerrar el día '+N(exc[n]-s):'')+(h?' · salieron hoy '+N(h):'')+(h>0&&s>0?' · alcanza ~'+Math.floor(s/h)+' días':'')));L.append(r)});
- if(!it.length)L.append(el('div','p','Ningún producto coincide'));$('iC').textContent=(q.length?it.length+' encontrados':D.inv.i.length+' productos')+(pv&&pv.n?' · descuenta '+N(pv.n)+' guías despachadas sin cerrar el día':'')+' · actualizado '+new Date(D.inv.a).toLocaleString('es-HN',{hour:'numeric',minute:'2-digit',day:'numeric',month:'short'})}
+ if(!it.length)L.append(el('div','p','Ningún producto coincide'));$('iC').textContent=(q.length?it.length+' encontrados':D.inv.i.length+' productos')+(!window._desOK&&localStorage.getItem('dropTok')?' · cargando lo despachado en Drop…':'')+(pv&&pv.n?' · descuenta '+N(pv.n)+' guías despachadas sin cerrar el día':'')+' · actualizado '+new Date(D.inv.a).toLocaleString('es-HN',{hour:'numeric',minute:'2-digit',day:'numeric',month:'short'})}
 $('iQ').oninput=()=>D&&inv();window.addEventListener('desact',()=>{try{D&&D.inv&&inv()}catch(e){}try{D&&D.h&&salidas()}catch(e){}});
 function ronda(){const e=Object.assign({},D.est,{lotes:[],fecha:(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date())}),ro=(window.ROLLO&&window.ROLLO())||e.rollo,q=ro.tam-ro.usadas;const C=$('cR');C.innerHTML='';C.append(bar('Rollo de etiquetas',q,'quedan '+N(q)+' de '+N(ro.tam),ro.tam,q<60?'r':q<120?'a':''));
  const S=$('rD'),H=D.h.d,lh=e.lh||{};if(!S.options.length){const ks=[...new Set([...Object.keys(H),...Object.keys(lh),e.fecha])].sort().reverse();ks.forEach(k=>{const o=el('option',null,(k===e.fecha?'Hoy · ':'')+fd(k)+(H[k]?' · '+N(H[k][0])+' guías':''));o.value=k;S.append(o)});S.onchange=ronda}
@@ -342,7 +342,7 @@ let PEN=[],DES=[],ALL=[],SEL=new Set(),vista='hoy',sub='P',ocupado=false,PDF=nul
 function filtro(a){const q=$('oQ').value.trim().toLowerCase().replace(/\s+/g,'');if(!q)return a;
  return a.filter(o=>{const g=guia(o).toLowerCase();if(g&&g.includes(q))return true;return[oi(o).orderNumber,prods(o),o.shopify&&o.shopify.orderNumber].join(' ').toLowerCase().replace(/\s+/g,'').includes(q)})}
 function botones(){const n=SEL.size;$('oDS').textContent='Despachar seleccionadas ('+n+')';$('oDS').disabled=!n||ocupado;$('oDT').textContent='Despachar todas ('+PEN.length+')';$('oDT').disabled=!PEN.length||ocupado}
-function subtab(k){sub=k;for(const x of['P','D','R','T']){$('os'+x).setAttribute('aria-selected',x===k);$('op'+x).hidden=x!==k}
+function subtab(k){sub=k;for(const x of['P','D','R','C','T']){$('os'+x).setAttribute('aria-selected',x===k);$('op'+x).hidden=x!==k}
  $('oQ').hidden=k==='L';$('oQ').placeholder=k==='P'?'Buscar por producto o # de orden':'Buscar por guía, producto o # de orden';LS.set('dropSub',k);pinta();if(k==='L')cargaLotes()}
 function seguimiento(o){const d=el('div');d.hidden=true;(oi(o).statusTimeline||[]).forEach(s=>d.append(el('div','p','• '+(s.label||s.status)+' — '+hm(s.occurredAt))));
  if(sh(o).trackingUrl){const a=el('a',null,'Ver rastreo');a.href=sh(o).trackingUrl;a.target='_blank';d.append(a)}
@@ -357,7 +357,7 @@ function tarjeta(o,conCheck){const[t0,cl]=estado(o);const c=el('div','dv'+(cl?' 
  const b=el('div','b');
  if(!guia(o)&&String(oi(o).status)==='registered'){const bt=el('button','sm','Despachar');bt.disabled=ocupado;bt.onclick=()=>despacha([o.id]);b.append(bt)}
  if(sh(o).labelUrl){const bt=el('button','sm','Ver guía');bt.onclick=()=>pdfDe([o],'Guía '+guia(o));b.append(bt)}
- {const st=String(oi(o).status);const ca=cxInfo(o.id);if(ca){c.append(el('div','p','Cancelada en la app'+(ca.u?' por '+ca.u:'')+' · '+hh(ca.t)+' · no sale, no va al Excel ni descuenta inventario'));const bq=el('button','sm','Quitar cancelación');bq.onclick=()=>{if(confirm('¿Quitar la cancelación de la orden #'+oi(o).orderNumber+'? Vuelve a contar como despachada.')){cxQuita(o.id);carga()}};b.append(bq)}else if(st!=='cancelled'&&!recol(o)&&(st==='registered'||guia(o))){const bt=el('button','sm','Cancelar orden');bt.style.color='var(--stop)';bt.disabled=ocupado;bt.onclick=()=>cancelaOrden(o);b.append(bt)}}
+ {const st=String(oi(o).status);const ca=cxInfo(o.id);if(!ca&&cxDrop(o))c.append(el('div','p','Cancelada por Drop o la paquetería después de despachar · no cuenta en Salidas, inventario ni cierre'+(enXL(o)?' · ya está en el Excel: bórrala de SALIDA':'')));if(ca){c.append(el('div','p','Cancelada en la app'+(ca.u?' por '+ca.u:'')+' · '+hh(ca.t)+' · no sale, no va al Excel ni descuenta inventario'));const bq=el('button','sm','Quitar cancelación');bq.onclick=()=>{if(confirm('¿Quitar la cancelación de la orden #'+oi(o).orderNumber+'? Vuelve a contar como despachada.')){cxQuita(o.id);carga()}};b.append(bq)}else if(st!=='cancelled'&&!cxDrop(o)&&!recol(o)&&(st==='registered'||guia(o))){const bt=el('button','sm','Cancelar orden');bt.style.color='var(--stop)';bt.disabled=ocupado;bt.onclick=()=>cancelaOrden(o);b.append(bt)}}
  if(guia(o)){const[sb,sd]=seguimiento(o);b.append(sb);c.append(b,sd)}else if(b.childNodes.length)c.append(b);
  return c}
 function lista_(cont,arr,conCheck,vacio){cont.innerHTML='';arr.slice(0,300).forEach(o=>cont.append(tarjeta(o,conCheck)));if(arr.length>300)cont.append(el('div','p','Mostrando 300 de '+N(arr.length)+'. Usa el buscador.'));if(!arr.length)cont.append(el('div','p',vacio))}
@@ -447,12 +447,13 @@ window.pintaLotesRonda=(L,dia,hx)=>{return true;if(!tok())return false;L.append(
 $('oLF').onchange=cargaLotes;
 function despHoy(){const h0=hoy0();return DES.filter(o=>oi(o).dispatchedAt&&new Date(oi(o).dispatchedAt).getTime()>=h0)}
 function pinta(){pintaRollo();
- $('osP').textContent='Pendientes '+N(PEN.length);$('osD').textContent='Despachadas '+N(desDia($('oDF').value,false).length+desDia($('oDF').value,true).length);$('osR').textContent='Recolectado';$('osT').textContent='Todas';
+ $('osP').textContent='Pendientes '+N(PEN.length);$('osD').textContent='Despachadas '+N(desDia($('oDF').value,false).length+desDia($('oDF').value,true).length);$('osR').textContent='Recolectado';{const nC=DES.filter(o=>guia(o)&&esCx(o)).length;$('osC').textContent='Canceladas'+(nC?' '+N(nC):'')}$('osT').textContent='Todas';
  if(sub==='P'){resumenPend();lista_($('oLP'),filtro(PEN),true,$('oQ').value?'Ninguna pendiente coincide':'No hay órdenes pendientes')}
  if(sub==='D'){const D0=filtro(desDia($('oDF').value,false));$('oVH').setAttribute('aria-selected',vista==='hoy');$('oVT').setAttribute('aria-selected',vista!=='hoy');
   {const ncx=DES.filter(o=>{const d=oi(o).dispatchedAt;return d&&f2(new Date(d))===$('oDF').value&&cxInfo(o.id)}).length;if(ncx)setTimeout(()=>{$('oCD').textContent+=' · '+ncx+' cancelada(s) en la app (ver Todas)'},0)}
   {const tdia=desDia($('oDF').value,true).length;$('oCD').textContent=N(D0.length)+' guías · '+N(D0.reduce((s,o)=>s+und(o),0))+' unidades'+(tdia?' · '+N(tdia)+' más ya recolectadas (ver Recolectado)':'')}{const fx=DES.filter(o=>enXL(o)===false).length;$('oXB').textContent='Registrar en Excel ('+fx+')';$('oXB').disabled=!fx||!window.XLD}lista_($('oLD'),D0,false,'No hay guías despachadas sin recolectar ese día');$('oPM').disabled=!D0.some(o=>sh(o).labelUrl)}
  if(sub==='T')lista_($('oLT'),filtro(ALL),false,'No hay órdenes');
+ if(sub==='C'){const C0=filtro(DES.filter(o=>guia(o)&&esCx(o)).sort((a,b)=>new Date(oi(b).dispatchedAt||0)-new Date(oi(a).dispatchedAt||0)));const nx=C0.filter(o=>enXL(o)).length;$('oCC').textContent=N(C0.length)+' guías despachadas que después se cancelaron (por Drop, la paquetería o en la app). No cuentan en Salidas, inventario ni en el cierre del Excel.'+(nx?' '+N(nx)+' ya estaban en el Excel: bórralas de SALIDA.':'');lista_($('oLC'),C0,false,'No hay guías canceladas después de despachar')}
  if(sub==='R'){const R0=filtro(desDia($('oRF').value,true));$('oRC').textContent=N(R0.length)+' guías · '+N(R0.reduce((s,o)=>s+und(o),0))+' unidades · ya las recogió la paquetera';lista_($('oLR'),R0,false,'No hay guías recolectadas de lo despachado ese día')}
  botones()}
 window.addEventListener('xlcodes',()=>{if(DES.length)pinta();revisaNuevos()});
@@ -463,13 +464,13 @@ async function carga(){if(!tok()){show(true);return}show(false);msg('Cargando…
    const rest=await Promise.all(Array.from({length:Math.max(0,np-1)},(_,i)=>api('/orders?page='+(i+2)+'&limit=200&'+rg(d))));return[r1,...rest].flatMap(lista)};
   const junta=a=>{const ids=new Set(a.map(o=>o.id));return a.concat((window._viejas||[]).filter(o=>!ids.has(o.id)))};
   const all0=await trae(2);const pen=await pq;const all=junta(all0);
-  if(Date.now()-(window._t7||0)>900000){window._t7=Date.now();new Promise(z=>setTimeout(z,20000)).then(()=>trae(7)).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();setTimeout(()=>{try{sinImprimir()}catch(e){}},5000)}).catch(()=>{window._t7=0})}
+  if(Date.now()-(window._t7||0)>900000){window._t7=Date.now();new Promise(z=>setTimeout(z,20000)).then(()=>trae(7)).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();window.dispatchEvent(new Event('desact'));setTimeout(()=>{try{sinImprimir()}catch(e){}},5000)}).catch(()=>{window._t7=0})}
   PEN=pen.filter(o=>!guia(o)).sort((a,b)=>new Date(oi(a).createdAt)-new Date(oi(b).createdAt));
   DES=all.filter(o=>guia(o)).sort((a,b)=>new Date(oi(b).dispatchedAt||0)-new Date(oi(a).dispatchedAt||0));
   const ids=new Set(all.map(o=>o.id));ALL=all.concat(PEN.filter(o=>!ids.has(o.id))).sort((a,b)=>new Date(oi(b).createdAt)-new Date(oi(a).createdAt));
   const pids=new Set(PEN.map(o=>o.id));SEL=new Set([...SEL].filter(i=>pids.has(i)));
   $('oP').textContent=N(PEN.length);$('oH').textContent=N(despHoy().length);$('oF').textContent=N(PEN.reduce((s,o)=>s+und(o),0));
-  rolloSync();pinta();revisaNuevos();try{window.rondaR&&window.rondaR()}catch(e){}msg('Actualizado '+hh(Date.now()))}
+  rolloSync();pinta();revisaNuevos();try{window.rondaR&&window.rondaR()}catch(e){}msg('Actualizado '+hh(Date.now()));window._desOK=true;setTimeout(()=>window.dispatchEvent(new Event('desact')),0)}
  catch(e){if(e.message!=='auth')msg('No se pudo leer Drop ('+e.message+'). Toca Actualizar.')}finally{$('oR').disabled=false}}
 /* ---------- PDF ---------- */
 const ldS=(src,g)=>window[g]?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('no cargó '+g));document.head.append(s)});
@@ -646,18 +647,19 @@ $('oB').onclick=async()=>{const em=$('oU').value.trim(),pw=$('oW').value;if(!em|
 $('oR').onclick=()=>{carga();leeRolloPC()};$('oX').onclick=()=>{if(confirm('¿Salir de Drop en este teléfono?')){setTok(null);PEN=[];DES=[];ALL=[];show(true)}};$('oQ').oninput=pinta;
 $('oDS').onclick=()=>despacha(PEN.filter(o=>SEL.has(o.id)).map(o=>o.id));$('oDT').onclick=()=>despacha(PEN.map(o=>o.id));
 $('oVH').onclick=()=>{vista='hoy';pinta()};$('oVT').onclick=()=>{vista='todas';pinta()};
-for(const x of['P','D','R','T'])$('os'+x).onclick=()=>subtab(x);
+for(const x of['P','D','R','C','T'])$('os'+x).onclick=()=>subtab(x);
 $('oMS').onclick=()=>{const pf=filtro(PEN);const all=pf.every(o=>SEL.has(o.id));pf.forEach(o=>all?SEL.delete(o.id):SEL.add(o.id));pinta()};
-sub=LS.get('dropSub','P');if(!['P','D','R','T'].includes(sub))sub='P';subtab(sub);
+sub=LS.get('dropSub','P');if(!['P','D','R','C','T'].includes(sub))sub='P';subtab(sub);
 $('tO').addEventListener('click',()=>{if(!PEN.length&&!DES.length)carga()});
 leeRolloPC();document.addEventListener('visibilitychange',()=>{if(!document.hidden){leeRolloPC();if(LS.get(JK,null)&&!ocupado)sigue()}});
-if(!$('pO').hidden)carga();else if(!tok())show(true);
+if(!$('pO').hidden||tok())carga();else show(true);
 if(LS.get(JK,null)){if(tok())sigue()}
 /* ===== 07/12: escáner común, preparar salida, lotes en Ronda, recolectado ===== */
 function gk(s){s=String(s||'').toUpperCase();let m=s.match(/BH\d{9}|FD\d{8}/);if(m)return m[0];m=s.match(/6595-?\d{5}-?\d{14}/);if(m)return m[0].replace(/-/g,'');return s.replace(/-1(_\w)?$/,'').replace(/[^0-9A-Z]/g,'')}
 function gfull(k){return /^BH\d{9}$/.test(k)?k+'-1':k}
-function recol(o){const s=sh(o).shipmentStatus;return s!=null&&s!==''&&+s>=2}
-function esCx(o){return String(oi(o).status)==='cancelled'||LS.get('canceladasApp',[]).some(x=>x.id===o.id)}
+function cxDrop(o){const s=sh(o);return !!guia(o)&&(String(s.shipmentStatus)==='5'||/cancelad/i.test(s.shipmentStatusDescription||'')||String(oi(o).status)==='cancelled')}
+function recol(o){const s=sh(o).shipmentStatus;return s!=null&&s!==''&&+s>=2&&!cxDrop(o)}
+function esCx(o){return String(oi(o).status)==='cancelled'||cxDrop(o)||LS.get('canceladasApp',[]).some(x=>x.id===o.id)}
 function desDia(F,rc){return DES.filter(o=>{const d=oi(o).dispatchedAt;return d&&f2(new Date(d))===F&&recol(o)===rc&&!esCx(o)})}
 async function cancelaOrden(o){const g=guia(o);if(!confirm('¿Cancelar la orden #'+oi(o).orderNumber+(g?' (guía '+g+')':'')+'?\n'+prods(o)+'\n\nSe cancela en Drop y no se puede deshacer.'+(g?' Saca esa guía de la caja: ya no debe salir.':'')))return;
  msg('Cancelando la orden #'+oi(o).orderNumber+'…');
@@ -714,14 +716,14 @@ const LOTC=new Map();let PL=[],PIDX=new Map(),PFE=null,PT=0;
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
  await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', ')})),gs:[]})}));
  PL=ls.filter(b=>LOTC.has(b.id));PIDX=new Map();PL.forEach(b=>LOTC.get(b.id).all.forEach(g=>PIDX.set(g.k,{b,g})));PT=Date.now();refrescaCx()}
-function refrescaCx(){const cx=new Set(LS.get('canceladasApp',[]).map(x=>x.id));ALL.concat(DES).forEach(o=>{if(String(oi(o).status)==='cancelled')cx.add(o.id)});PL.forEach(b=>{const L=LOTC.get(b.id);L.gs=L.all.filter(g=>!cx.has(g.id));L.cx=L.all.filter(g=>cx.has(g.id))});return cx}
+function refrescaCx(){const cx=new Set(LS.get('canceladasApp',[]).map(x=>x.id));ALL.concat(DES).forEach(o=>{if(String(oi(o).status)==='cancelled'||cxDrop(o))cx.add(o.id)});PL.forEach(b=>{const L=LOTC.get(b.id);L.gs=L.all.filter(g=>!cx.has(g.id));L.cx=L.all.filter(g=>cx.has(g.id))});return cx}
 async function prepScan(raw){const f=PFE;const S=pGet(f);let k=gk(raw);const CXs=refrescaCx();
  if(!PIDX.has(k)&&/^\d{2,8}$/.test(k)){const m=[...PIDX.keys()].filter(x=>x.endsWith(k));if(m.length===1)k=m[0];else if(m.length>1)return{ok:false,txt:k,sub:m.length+' guías terminan así: escribe más dígitos'}}
  if(!PIDX.has(k)&&Date.now()-PT>20000){try{await cargaPrep()}catch(e){}}
  const h=PIDX.get(k);
  if(!h){if(!S.fuera.includes(k)){S.fuera.push(k);pSet(f,S)}pintaPrep();return{ok:false,txt:gfull(k),sub:'No pertenece a ningún lote del '+fd2(f)}}
  const b=h.b,L=LOTC.get(b.id),nm=b.batchNumber||'Lote';
- if(CXs.has(h.g.id)){const ca=cxInfo(h.g.id);return{ok:false,txt:'CANCELADA · '+h.g.c,sub:(ca?'Cancelada en la app'+(ca.u?' por '+ca.u:'')+' a las '+hh(ca.t):'Cancelada en Drop')+' · es del '+nm+(h.g.p?' ('+h.g.p+')':'')+'. Sácala de la caja: no debe salir.'}}
+ if(CXs.has(h.g.id)){const ca=cxInfo(h.g.id);return{ok:false,txt:'CANCELADA · '+h.g.c,sub:(ca?'Cancelada en la app'+(ca.u?' por '+ca.u:'')+' a las '+hh(ca.t):'Cancelada por Drop o la paquetería')+' · es del '+nm+(h.g.p?' ('+h.g.p+')':'')+'. Sácala de la caja: no debe salir.'}}
  if(S.ent[b.id])return{ok:false,txt:h.g.c,sub:'Ese lote ('+nm+') ya se entregó'};
  if(S.g[k]){S.rep[k]=(S.rep[k]||1)+1;pSet(f,S);psPub({a:'r',f,k,n:S.rep[k]});pintaPrep();return{ok:false,txt:'REPETIDA · '+h.g.c,sub:'Ya se escaneó a las '+hh(S.g[k].t)+(S.g[k].u?' por '+S.g[k].u:'')+' ('+nm+'). Van '+S.rep[k]+' lecturas: revisa si hay dos etiquetas iguales.'}}
  S.g[k]={l:b.id,t:Date.now(),u:UNOM};pSet(f,S);psPub({a:'g',f,k,l:b.id,t:S.g[k].t});
@@ -803,13 +805,13 @@ async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length||SIrun)
   bb.append(p,v);d.append(bb,L);C.append(d)}catch(e){}finally{SIrun=false}}
 window.addEventListener('focus',()=>{if(Date.now()-SIok>600000){SIok=Date.now();setTimeout(sinImprimir,15000)}});
 function desdeCierre(){const cs=LS.get('cierres',{});const prev=Object.entries(cs).filter(([f])=>f<hoyS()).map(([,t])=>t);return prev.length?Math.max(...prev):hoy0()}
-window.PENDXL=()=>{const X=window.XLD;if(!X||!window.XLCODES)return null;const ex={};let n=0;const desde=desdeCierre();DES.forEach(o=>{if(!guia(o)||!oi(o).dispatchedAt||new Date(oi(o).dispatchedAt).getTime()<desde||enXL(o)||esCx(o))return;n++;(o.productSnapshots||[]).forEach(p=>{const k=String(X.name(p.productName||p.sku||'')).toLowerCase();ex[k]=(ex[k]||0)+(p.quantity||0)})});return{ex,n}};
+window.PENDXL=()=>{const X=window.XLD;if(!window._desOK)return null;const ex={};let n=0;const desde=desdeCierre();DES.forEach(o=>{if(!guia(o)||!oi(o).dispatchedAt||new Date(oi(o).dispatchedAt).getTime()<desde||(window.XLCODES&&enXL(o))||esCx(o))return;n++;(o.productSnapshots||[]).forEach(p=>{const k=String(X?X.name(p.productName||p.sku||''):(p.productName||'')).toLowerCase().trim();ex[k]=(ex[k]||0)+(p.quantity||0)})});return{ex,n}};
 window.PENDSAL=()=>{const X=window.XLD;const out={};const cs=cierres();const ini=f2(new Date(hoy0()-(window._viejas?6:1)*864e5));
  DES.forEach(o=>{const d=oi(o).dispatchedAt;if(!guia(o)||!d||esCx(o))return;const dt=new Date(d);let f=f2(dt);if(cs[f]&&dt.getTime()>=cs[f])f=f2(sigDia(dt));if(f<ini)return;
   const m=out[f]||(out[f]={g:0,u:0,pq:{},pr:{}});const car=parG(guia(o));let u=0;(o.productSnapshots||[]).forEach(p=>{const q=p.quantity||0;u+=q;const n=X?X.name(p.productName||p.sku||''):(p.productName||'');m.pr[n]=(m.pr[n]||0)+q});
   m.g++;if(window.XLCODES&&!enXL(o))m.pn=(m.pn||0)+1;m.u+=u;const z=m.pq[car]||(m.pq[car]=[0,0]);z[0]++;z[1]+=u});return out};
 window.addEventListener('xlcodes',()=>setTimeout(()=>window.dispatchEvent(new Event('desact')),50));
-{const c0=carga;carga=async function(){await c0();window.dispatchEvent(new Event('desact'));if(Date.now()-SIok>120000){SIok=Date.now();setTimeout(sinImprimir,15000)}}}
+{const c0=carga;carga=async function(){await c0();if(DES.length||PEN.length)window._desOK=true;window.dispatchEvent(new Event('desact'));if(Date.now()-SIok>120000){SIok=Date.now();setTimeout(sinImprimir,15000)}}}
 /* fechas con el día primero */
 function fechaDia(id){const i=$(id);if(!i||i.dataset.fd)return;i.dataset.fd=1;const w=el('div');w.style.cssText='position:relative;margin:'+(getComputedStyle(i).marginTop)+' 0 '+(getComputedStyle(i).marginBottom);const lb=el('div');lb.style.cssText='min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px';const tx=el('span');const ic=el('span','p','Cambiar');lb.append(tx,ic);i.before(w);w.append(lb,i);i.style.cssText='position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer';
  let u='';const pin=()=>{if(i.value===u)return;u=i.value;if(!u){tx.textContent='Elegir fecha';return}const[y,m,d]=u.split('-').map(Number);const t=new Date(y,m-1,d).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});tx.textContent=t.charAt(0).toUpperCase()+t.slice(1)};i.addEventListener('change',pin);i.addEventListener('input',pin);setInterval(pin,700);pin()}
