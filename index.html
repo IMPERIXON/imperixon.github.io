@@ -1207,16 +1207,21 @@ if(window.XLWB)leeXL();
 
 /* ---- conteo con IA (Claude): la foto va directo del teléfono a la API de Anthropic ---- */
 const iaPrompt=prod=>'Eres el encargado de inventario de una bodega. Cuenta cuántas unidades físicas de producto hay en esta foto'+(prod?' (producto: '+prod+')':'')+'. Cuenta cada bote, frasco, caja o paquete individual una sola vez, aunque estén pegados, acostados, de pie, parcialmente tapados o dentro de una caja de cartón. No cuentes reflejos, sombras, arrugas del plástico, tapas sueltas ni la caja de cartón que solo sirve de empaque. Responde SOLO con JSON, sin ningún otro texto: {"n": número_total, "nota": "máximo 8 palabras en español"}';
+const GM=[['gemini-3.8-flash','3.8 Flash'],['gemini-3.6-flash','3.6 Flash'],['gemini-3.5-flash-lite','Flash-Lite'],['gemini-3.1-flash-lite','Flash-Lite'],['gemini-2.5-flash','2.5 Flash']];
+const gmFinDia=()=>{const n=new Date();const pac=new Date(n.toLocaleString('en-US',{timeZone:'America/Los_Angeles'}));const fin=new Date(pac);fin.setHours(24,0,30,0);return n.getTime()+(fin-pac)};
 async function iaCuenta(b64,prod){const k=localStorage.getItem('gmKey');if(!k)throw new Error('falta la clave');
- const mods=[localStorage.getItem('gmModelo'),'gemini-3.8-flash','gemini-3.6-flash','gemini-2.5-flash'].filter(Boolean);let last='';
- for(const m of mods){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'content-type':'application/json'},
-   body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:b64}},{text:iaPrompt(prod)}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
-  let j={};try{j=await r.json()}catch(e){}
-  if(r.status===404){last='modelo '+m+' no disponible';continue}
-  if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);if(r.status===400&&/API key/i.test(msg)||r.status===403)throw new Error('la clave no es válida');if(r.status===429)throw new Error('se alcanzó el límite gratis por ahora; espera un minuto e intenta otra vez');throw new Error(msg)}
-  if(m!==localStorage.getItem('gmModelo'))localStorage.setItem('gmModelo',m);
-  const t=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(x=>x.text||'').join('\n');const ms=t.match(/\{[^{}]*"n"\s*:\s*\d+[^{}]*\}/g);if(!ms)throw new Error('no entendí la respuesta');const o=JSON.parse(ms[ms.length-1]);return{n:+o.n,nota:o.nota||''}}
- throw new Error(last||'sin modelo disponible')}
+ const blo=LS.get('gmBloq',{});const ahora=Date.now();let last='',espera=0;
+ for(const[m,nom]of GM){if(blo[m]&&blo[m]>ahora){espera=espera?Math.min(espera,blo[m]):blo[m];continue}
+  let r,j={};try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:b64}},{text:iaPrompt(prod)}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})})}catch(e){throw new Error('sin internet')}
+  try{j=await r.json()}catch(e){}
+  if(r.status===404){blo[m]=ahora+7*864e5;LS.set('gmBloq',blo);last='modelo no disponible';continue}
+  if(r.status===429){const msg=JSON.stringify(j);blo[m]=/day|PerDay|daily|diari/i.test(msg)?gmFinDia():ahora+65e3;LS.set('gmBloq',blo);espera=espera?Math.min(espera,blo[m]):blo[m];continue}
+  if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);if(r.status===403||(r.status===400&&/API key|api_key|credential/i.test(msg)))throw new Error('la clave no es válida');last=msg;continue}
+  const t=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(x=>x.text||'').join('\n');const ms=t.match(/\{[^{}]*"n"\s*:\s*\d+[^{}]*\}/g);if(!ms){last='no entendí la respuesta';continue}
+  const o=JSON.parse(ms[ms.length-1]);const lite=/lite/.test(m);return{n:+o.n,nota:(o.nota||'')+(lite?' · contó '+nom+' (respaldo): revisa con cuidado':'')}}
+ if(espera){const min=Math.ceil((espera-ahora)/6e4);throw new Error(min<=2?'se llenó el límite por minuto: espera un minuto e intenta otra vez':'se acabaron las fotos gratis de hoy; se renuevan a las 2:00 a. m.')}
+ throw new Error(last||'no se pudo contar')}
 function iaClave(cont,listo){cont.innerHTML='';const w=el('div');w.style.cssText='padding:16px;color:#fff;max-width:520px;margin:0 auto';
  w.append(el('div','c','Activar conteo con IA (gratis, Google Gemini)'),Object.assign(el('p',null,'1) Entra a aistudio.google.com con tu cuenta de Google. 2) Toca "Get API key" → "Create API key". 3) Toca "Copiar clave" y pégala aquí. Se guarda solo en este teléfono. No pongas tarjeta: así siempre es gratis.'),{style:'font-size:13px;color:#cfd3d8'}));
  const i=el('input');i.type='password';i.placeholder='Pega aquí la clave';i.autocomplete='off';const b=el('button','pri','Guardar clave');b.style.cssText='width:100%;margin-top:10px;min-height:46px;background:#1f8a4c;border-color:#1f8a4c';
