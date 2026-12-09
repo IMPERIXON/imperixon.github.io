@@ -159,6 +159,7 @@ let H=[];try{H=JSON.parse(localStorage.getItem('hist')||'[]')}catch(e){}
 {const kh=h=>h.D.map(x=>x.c).sort().join(',');const vis=new Map();H.forEach(h=>{const k=kh(h);if(!vis.has(k))vis.set(k,h);else{const p=vis.get(k);p.ed=p.ed||p.f;p.f=h.f}});const n=H.length;H=[...vis.values()];if(H.length!==n)try{localStorage.setItem('hist',JSON.stringify(H))}catch(e){}}
 const saveH=()=>{try{localStorage.setItem('hist',JSON.stringify(H.slice(0,40)))}catch(e){}drawH()};
 function guardarHist(){const f=new Date().toLocaleString('es-HN');const ix=EO?H.findIndex(h=>h.f===EO):-1;if(ix>=0)H[ix]={...H[ix],D:JSON.parse(JSON.stringify(D)),ed:f};else H.unshift({f,D:JSON.parse(JSON.stringify(D))});EO='';try{localStorage.removeItem('editOf')}catch(e){}saveH();draw()}
+window.addEventListener('nube',e=>{const k=e.detail||[];try{if(k.includes('devol')){D=JSON.parse(localStorage.getItem('devol')||'[]');draw()}if(k.includes('hist')){H=JSON.parse(localStorage.getItem('hist')||'[]');drawH()}if(k.includes('editOf')){EO=localStorage.getItem('editOf')||'';draw()}}catch(x){}});
 function drawH(){const W=$('hist');if(!W)return;W.innerHTML='';if(!H.length){W.append(el('p','p','Aún no hay lotes enviados'));return}
  H.forEach(h=>{let ok=0,bad=0;h.D.forEach(x=>{const q=qty(x.c),m=Math.min(x.m||0,q),k=Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k});
   const d=el('div','dv'+(bad?' mal':''));d.append(el('div','c',h.f+(h.ed?' · editado '+h.ed:'')),el('div','p',h.D.length+' guías · '+ok+' sirven · '+bad+' dañados / sin caja'));
@@ -312,7 +313,7 @@ async function xl(){if(xlOn)return;xlOn=true;const st=$('xS');if(st)st.textConte
  catch(e){if(st)st.textContent='No se pudo leer el Excel ('+e.message+'). Muestro los datos de la última ronda.'}
  finally{xlOn=false}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Date.now()-xlT>120000)xl()});
-$('xS')&&($('xS').onclick=()=>xl());
+setInterval(()=>{if(!document.hidden&&D&&Date.now()-xlT>90000)xl()},30000);$('xS')&&($('xS').onclick=()=>xl());
 fetch('/datos.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{try{const c=JSON.parse(localStorage.getItem('xlCache')||'null');if(c&&c.inv&&c.h&&c.inv.a>((d.inv&&d.inv.a)||0)){d.h=c.h;d.inv=c.inv}}catch(e){}D=d;ronda();salidas();inv();xl()}).catch(()=>{$('mR').textContent='No se pudieron cargar los datos'});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});}
 </script><script>
@@ -375,7 +376,7 @@ $('oRT').onclick=()=>{$('oRP').hidden=!$('oRP').hidden;resumenPend()};
 /* ---------- rollo: lo cuenta la PC (cola de LABEL 4); respaldo local ---------- */
 const RK='rollo2';const rolloSet=r=>LS.set(RK,r);
 const rolloGet=()=>{let r=LS.get(RK,null);if(!r){r={tam:500,base:60,ini:Date.now(),G:[],P:[]};rolloSet(r)}return r};
-let PCR=LS.get('rolloPC',null);
+let PCR=LS.get('rolloPC',null);window.addEventListener('nube',e=>{const k=e.detail||[];if(k.includes('rolloPC')||k.includes('rollo2')){PCR=LS.get('rolloPC',null);try{pintaRollo()}catch(x){}}});
 const usadas=r=>(PCR&&Date.now()-PCR.t<36e5*12)?PCR.u:r.base+r.G.length;
 const tamR=r=>(PCR&&Date.now()-PCR.t<36e5*12)?PCR.tam:r.tam;
 function libres(){const r=rolloGet();return Math.max(0,tamR(r)-usadas(r)-1)}
@@ -669,7 +670,7 @@ $('oMS').onclick=()=>{const pf=filtro(PEN);const all=pf.every(o=>SEL.has(o.id));
 sub=LS.get('dropSub','P');if(!['P','D','R','C','T'].includes(sub))sub='P';subtab(sub);
 $('tO').addEventListener('click',()=>{if(!PEN.length&&!DES.length)carga()});
 leeRolloPC();document.addEventListener('visibilitychange',()=>{if(!document.hidden){leeRolloPC();if(LS.get(JK,null)&&!ocupado)sigue()}});
-if(!$('pO').hidden||tok())carga();else show(true);
+if(!$('pO').hidden||tok())carga();else show(true);setInterval(()=>{if(!document.hidden&&tok()&&!ocupado)carga().catch(()=>{})},60000);
 if(LS.get(JK,null)){if(tok())sigue()}
 /* ===== 07/12: escáner común, preparar salida, lotes en Ronda, recolectado ===== */
 function gk(s){s=String(s||'').toUpperCase();let m=s.match(/BH\d{9}|FD\d{8}/);if(m)return m[0];m=s.match(/6595-?\d{5}-?\d{14}/);if(m)return m[0].replace(/-/g,'');return s.replace(/-1(_\w)?$/,'').replace(/[^0-9A-Z]/g,'')}
@@ -1363,13 +1364,14 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
  const programa=()=>{clearTimeout(tPub);tPub=setTimeout(()=>publica().catch(()=>{}),2000)};
  function aviso(keys){const r=[...keys].filter(k=>RECARGA.has(k));if(!r.length)return;let d=document.getElementById('nubeAv');if(!d){d=document.createElement('div');d.id='nubeAv';d.style.cssText='position:fixed;left:12px;right:12px;bottom:18px;z-index:71;background:#111827;color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.append(d)}
   d.innerHTML='';const t=document.createElement('div');t.style.flex='1';t.textContent='Hay cambios de otro dispositivo (devoluciones / rollo).';const b=document.createElement('button');b.className='sm';b.textContent='Actualizar';b.onclick=()=>location.reload();d.append(t,b)}
- async function inicio(){escanea();const k=await recibe();LISTO=true;
-  // al abrir: si llegó algo que la app ya había cargado en memoria, recarga una sola vez
-  if([...k].some(x=>RECARGA.has(x))){let ya=0;try{ya=+sessionStorage.getItem('nubeRel')||0}catch(e){}if(Date.now()-ya>60000){try{sessionStorage.setItem('nubeRel',Date.now())}catch(e){}location.reload();return}}
+ async function inicio(){escanea();await recibe();LISTO=true;
   if(escanea()||!ULT||Date.now()-ULT>6*3600e3)programa();
-  setInterval(()=>{if(escanea())programa()},2000);
-  setInterval(async()=>{const k2=await recibe();if(k2.size)aviso(k2)},12000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)recibe().then(k2=>{if(k2.size)aviso(k2)})})}
+  setInterval(()=>{if(escanea())programa()},1500);
+  // 09/12: los cambios de otros dispositivos llegan al instante (ntfy en vivo) y se aplican sin recargar
+  let tR=0;const pide=()=>{clearTimeout(tR);tR=setTimeout(()=>recibe(),300)};
+  const vivo=()=>{if(!TOP)return;try{const es=new EventSource('https://ntfy.sh/'+TOP+'/sse');es.onmessage=pide;es.onerror=()=>{try{es.close()}catch(e){}setTimeout(vivo,15000)}}catch(e){}};vivo();
+  setInterval(()=>{if(!document.hidden)recibe()},30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)recibe()})}
  window.NUBE={publica,recibe,escanea,copia};
  setTimeout(inicio,300)})();
 
