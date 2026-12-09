@@ -459,14 +459,25 @@ function pinta(){pintaRollo();
  if(sub==='R'){const R0=filtro(desDia($('oRF').value,true));$('oRC').textContent=N(R0.length)+' guías · '+N(R0.reduce((s,o)=>s+und(o),0))+' unidades · ya las recogió la paquetera';lista_($('oLR'),R0,false,'No hay guías recolectadas de lo despachado ese día')}
  botones()}
 window.addEventListener('xlcodes',()=>{if(DES.length)pinta();revisaNuevos()});
+/* 09/12: órdenes viejas (creadas hace más de 7 días) que están en un lote reciente: se leen una por una para que salgan en Despachadas, Salidas, inventario y cierre del Excel */
+const LDC={};
+async function completaLotes(all0,junta){const to=new Date();to.setHours(23,59,59,999);const r=await api('/batches?page=1&limit=100&dateFrom='+encodeURIComponent(new Date(hoy0()-5*864e5).toISOString())+'&dateTo='+encodeURIComponent(to.toISOString()));const bl=(r.data&&r.data.data)||[];
+ for(const b of bl)if(!LDC[b.id]){try{LDC[b.id]=((await api('/batches/'+b.id)).data||{}).orderIds||[]}catch(e){}}
+ const have=new Set(junta(all0).map(o=>o.id));const falt=[...new Set(bl.flatMap(b=>LDC[b.id]||[]))].filter(i=>!have.has(i));if(!falt.length)return;
+ const got=[];for(let k=0;k<falt.length;k+=6){const rs=await Promise.all(falt.slice(k,k+6).map(i=>api('/orders/'+i).then(j=>{let o=(j&&j.data)||j;if(o&&o.orders)o=Array.isArray(o.orders)?o.orders[0]:Object.values(o.orders)[0];if(o&&!o.id)o.id=i;return o}).catch(()=>null)));got.push(...rs.filter(o=>o&&o.orderInfo))}
+ if(!got.length)return;const gi=new Set(got.map(o=>o.id));window._extra=(window._extra||[]).filter(o=>!gi.has(o.id)).concat(got);
+ const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));
+ $('oH').textContent=N(despHoy().length);pinta();try{window.rondaR&&window.rondaR()}catch(e){}window.dispatchEvent(new Event('desact'))}
 async function carga(){if(!tok()){show(true);return}show(false);msg('Cargando…');$('oR').disabled=true;
  try{const to=new Date();to.setHours(23,59,59,999);const rg=d=>'dateFrom='+encodeURIComponent(new Date(hoy0()-d*864e5).toISOString())+'&dateTo='+encodeURIComponent(to.toISOString());
   const pq=(async()=>{let pen=[];for(let p=1;p<=5;p++){const a=lista(await api('/orders?page='+p+'&limit=200&'+rg(60)+'&status=registered'));pen=pen.concat(a);if(a.length<200)break}return pen})();
-  const trae=async d=>{const r1=await api('/orders?page=1&limit=200&'+rg(d));const np=Math.min(15,Math.ceil(((r1.data&&r1.data.total)||0)/200));
+  const trae=async d=>{const r1=await api('/orders?page=1&limit=200&'+rg(d));const np=Math.min(30,Math.ceil(((r1.data&&r1.data.total)||0)/200));
    const rest=await Promise.all(Array.from({length:Math.max(0,np-1)},(_,i)=>api('/orders?page='+(i+2)+'&limit=200&'+rg(d))));return[r1,...rest].flatMap(lista)};
-  const junta=a=>{const ids=new Set(a.map(o=>o.id));return a.concat((window._viejas||[]).filter(o=>!ids.has(o.id)))};
+  const junta=a=>{const ids=new Set(a.map(o=>o.id));const r=a.slice();for(const o of(window._viejas||[]).concat(window._extra||[]))if(o&&!ids.has(o.id)){ids.add(o.id);r.push(o)}return r};
   const all0=await trae(2);const pen=await pq;const all=junta(all0);
-  if(Date.now()-(window._t7||0)>900000){window._t7=Date.now();new Promise(z=>setTimeout(z,20000)).then(()=>trae(7)).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();window.dispatchEvent(new Event('desact'));setTimeout(()=>{try{sinImprimir()}catch(e){}},5000)}).catch(()=>{window._t7=0})}
+  if(Date.now()-(window._tL||0)>300000){window._tL=Date.now();new Promise(z=>setTimeout(z,8000)).then(()=>completaLotes(all0,junta)).catch(()=>{window._tL=0})}
+  window._viejasF=()=>trae(15).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();window.dispatchEvent(new Event('desact'))});window._lotesF=()=>completaLotes(all0,junta);
+  if(Date.now()-(window._t7||0)>900000){window._t7=Date.now();new Promise(z=>setTimeout(z,20000)).then(()=>trae(15)).then(a=>{window._viejas=a;const b=junta(all0);DES=b.filter(o=>guia(o)).sort((x,y)=>new Date(oi(y).dispatchedAt||0)-new Date(oi(x).dispatchedAt||0));const ids=new Set(b.map(o=>o.id));ALL=b.concat(PEN.filter(o=>!ids.has(o.id))).sort((x,y)=>new Date(oi(y).createdAt)-new Date(oi(x).createdAt));pinta();window.dispatchEvent(new Event('desact'));setTimeout(()=>{try{sinImprimir()}catch(e){}},5000)}).catch(()=>{window._t7=0})}
   PEN=pen.filter(o=>!guia(o)).sort((a,b)=>new Date(oi(a).createdAt)-new Date(oi(b).createdAt));
   DES=all.filter(o=>guia(o)).sort((a,b)=>new Date(oi(b).dispatchedAt||0)-new Date(oi(a).dispatchedAt||0));
   const ids=new Set(all.map(o=>o.id));ALL=all.concat(PEN.filter(o=>!ids.has(o.id))).sort((a,b)=>new Date(oi(b).createdAt)-new Date(oi(a).createdAt));
@@ -538,7 +549,7 @@ const fechaReg=f=>{const d=new Date(f||Date.now());const c=LS.get(CK,null);if(c&
 function pintaCierre(){let b=$('oCiB'),p=$('oCiP');if(!b){b=el('button','sm');b.id='oCiB';$('oRa').after(b);p=el('p','p');p.id='oCiP';p.style.cssText='margin:4px 0 0;font-weight:600';$('oRo').parentNode.after(p)}
  const c=cierreAct();const fh=new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'});b.textContent=(c?'Reabrir el día ':'Cerrar el día ')+fh;p.textContent=c?'Día '+fh+' cerrado: lo que despaches ahora va al Excel con el cierre del '+sigDia(new Date()).toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'short'}):'';p.style.color=c?'var(--amb)':'';
  b.onclick=async()=>{const on=!cierreAct();if(on){if(!window.XLD){alert('Todavía no se ha leído el Excel. Espera a que arriba diga "Excel en vivo" y vuelve a tocar Cerrar el día.');return}
-  b.disabled=true;b.textContent='Revisando lo despachado…';try{await carga()}catch(e){}b.disabled=false;pintaCierre();
+  b.disabled=true;b.textContent='Revisando lo despachado…';try{await carga();if(window._viejasF)await window._viejasF();if(window._lotesF)await window._lotesF()}catch(e){}b.disabled=false;pintaCierre();
   const cs=LS.get('cierres',{});const prev=Object.entries(cs).filter(([f])=>f<hoyS()).map(([,t])=>t);const desde=prev.length?Math.max(...prev):hoy0();
   const dia=DES.filter(o=>guia(o)&&oi(o).dispatchedAt&&new Date(oi(o).dispatchedAt).getTime()>=desde);const falta=dia.filter(o=>!enXL(o)&&!esCx(o));
   if(!confirm('¿Cerrar el día '+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+'?\n\nSe registrarán en el Excel (SALIDA) '+falta.length+' guías ('+falta.reduce((s,o)=>s+und(o),0)+' unidades) con la fecha de hoy. Lo que despaches después se registra al cerrar el día siguiente.'))return;
