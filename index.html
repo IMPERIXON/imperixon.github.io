@@ -156,8 +156,8 @@ window.syncDevol=async force=>{try{const X=window.XLD;if(!X||!X.dev||!X.sal||!D.
  const pe=D.filter(x=>!X.dev.has(x.c)&&((x.t||0)<h.getTime()||cs[hoy])).map(x=>({...x,r:true,kc:x.kc||(herQ(x.c)>0)}));if(!pe.length)return 0;
  const pl=planDevol(pe,X);if(!pl.filas.length)return 0;const k=pl.filas.map(f=>f[0]).sort().join(',');let st={};try{st=JSON.parse(localStorage.getItem('devSync')||'{}')}catch(e){}
  const now=Date.now();if(!force&&!((k!==st.k&&now-(st.t||0)>60000)||now-(st.t||0)>3600e3))return pl.filas.length;
- await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:[]})),'xl_devsync_'+now.toString(36));
- localStorage.setItem('devSync',JSON.stringify({t:now,k}));return pl.filas.length}catch(e){console.error('syncDevol',e);return 0}};
+ localStorage.setItem('devSync',JSON.stringify({t:now,k}));
+ await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:[]})),'xl_devsync_'+now.toString(36));return pl.filas.length}catch(e){console.error('syncDevol',e);return 0}};
 window.addEventListener('xlcodes',()=>setTimeout(()=>window.syncDevol(false),25000));setInterval(()=>{if(!document.hidden)window.syncDevol(false)},600000);
 window.registraDevol=async()=>{const n=await window.syncDevol(true);return n?n+' devoluciones enviadas al Excel (se escriben al encender la computadora)':''};
 window.registraDevolViejo=async()=>{const X=window.XLD;if(!X||!X.dev||!D.some(x=>!X.dev.has(x.c)))return'';await $('all').onclick();return $('msg').textContent||''};
@@ -1182,8 +1182,8 @@ async function envia(movs,out){if(!puede()){alert('Tu usuario solo puede ver el 
  catch(e){txt('No se pudo enviar ('+e.message+'). Quedó guardado: toca "Reenviar" en Inventario.');toast('No se pudo enviar a la computadora: quedó guardado para reenviar',1)}
  pintaPend();return true}
 /* 10/12: COLA SEGURA DE MOVIMIENTOS: lo que no aparece en la hoja MOVIMIENTOS se vuelve a mandar cada hora (la PC no repite IDs). */
-async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const p=PEND.filter(m=>!(m.t==='MINIMO'&&m.ok)&&now-(m.ts||0)>3600e3);if(!p.length)return;
- await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:p.map(({env,ok,res,ts,...m})=>m)})),'xl_movsync_'+now.toString(36));p.forEach(m=>{m.ts=now;m.env=1});guardaP()}catch(e){console.error('autoMov',e)}}
+async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const p=PEND.filter(m=>!(m.t==='MINIMO'&&m.ok)&&now-(m.ts||0)>3600e3);if(!p.length)return;p.forEach(m=>{m.ts=now;m.env=1});guardaP();
+ await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:p.map(({env,ok,res,ts,...m})=>m)})),'xl_movsync_'+now.toString(36))}catch(e){console.error('autoMov',e)}}
 window.addEventListener('xlcodes',()=>setTimeout(autoMov,20000));setInterval(()=>{if(!document.hidden)autoMov()},600000);
 async function reenvia(){const p=PEND.filter(m=>!m.ok);if(!p.length)return;const out=$('ivPend');PEND=PEND.filter(m=>m.ok);guardaP();await envia(p.map(({env,ok,res,...m})=>m),out.querySelector('.p'))}
 /* ---- hoja (pantalla completa) ---- */
