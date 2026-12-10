@@ -541,7 +541,7 @@ async function pdfDe(ords0,titulo){const ords=ordena(ords0.filter(o=>sh(o).label
   try{const q={};ords.forEach(o=>{if(guia(o))q[guia(o).replace(/-1$/,'')]=und(o)});const r2=await arregla(new Uint8Array(await blob.arrayBuffer()),q);blob=r2.bytes;
    nota=(r2.res.marcadas?' · '+r2.res.marcadas+' con cantidad agregada':'')+(r2.res.sinDato.length?' · sin cantidad: '+r2.res.sinDato.join(', '):'')}
   catch(e){nota=' · no se pudo ajustar (original de Drop)'}
-  const nombre=(us.length===1?'guia_'+guia(ords[0]):'guias_'+fstamp()+'_'+us.length)+'.pdf';PDF={blob:new Blob([blob],{type:'application/pdf'}),nombre,n:us.length,guias:ords.map(guia)};
+  const nombre=(us.length===1?'guia_'+guia(ords[0]):'guias_'+fstamp()+'_'+us.length)+'.pdf';PDF={blob:new Blob([blob],{type:'application/pdf'}),nombre,n:us.length,guias:ords.map(guia),ids:ords.map(o=>o.id)};
   $('oPT').textContent=titulo+' · '+us.length+(us.length===1?' guía':' guías')+nota;$('oPB').hidden=false;return PDF}
  catch(e){if(e.message!=='auth')$('oPT').textContent='No se pudo armar el PDF: '+e.message;return null}}
 /* ---------- canal cifrado con la PC (ntfy) ---------- */
@@ -566,7 +566,18 @@ async function partes(blob,n){const b=new Uint8Array(await blob.arrayBuffer());c
 async function imprimir(){if(!PDF)return;const P0=PDF;const AI='im'+rk();const n=P0.n||'';const X=[];const ttl='Imprimiendo '+n+' guías en la LABEL 4';
  const paso=(txt,e,p)=>{X.push(hh(Date.now())+' · '+txt);try{window.actPub(AI,ttl,e||'run',p,X)}catch(x){}};
  paso('Preparando el envío ('+P0.nombre+')','run',5);rolloImp(P0.guias||[]);const B=$('oPI'),T=$('oPR');B.disabled=true;T.textContent='Enviando a la computadora…';
- try{const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_')+'_'+Math.random().toString(36).slice(2,6);const ps=await partes(P0.blob,P0.n);const N2=ps.length;
+ try{if(P0.ids&&P0.ids.length&&tok()){const J='pr'+fstamp().replace(/[-_]/g,'')+rk();const t0=Math.floor(Date.now()/1000)-5;
+   const pay=new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids:P0.ids,solo_pdf:true}));await iqPut({job:J,bytes:pay,t0:Date.now(),sent:Date.now()});
+   let ok=false,err=null;for(let r=0;r<4&&!ok;r++){try{await enviar(pay,J);ok=true}catch(e){err=e;if(r<3){T.textContent='Reintentando el envío…';await new Promise(z=>setTimeout(z,5000*(r+1)))}}}
+   if(!ok){await iqDel(J);throw err}
+   paso('Lista de '+P0.ids.length+' guías enviada: la computadora arma el PDF y lo imprime de una sola vez','run',25);T.textContent='Enviado · la computadora arma el PDF e imprime todo de una vez…';
+   const{topic}=await deriva(await codigo(true));const fin=Date.now()+300000;let pdfOk=false,impr=false,errp='';
+   while(Date.now()<fin&&!impr&&!errp){await new Promise(z=>setTimeout(z,8000));for(const m of await acks(topic,t0)){if(!pdfOk&&m.startsWith('dpp:'+J+':')){pdfOk=true;paso('PDF armado en la computadora: '+m.split(':')[2]+' guías · imprimiendo','run',70);T.textContent='Imprimiendo en la LABEL 4…'}else if(m===J)impr=true;else if(m.startsWith('dpe:'+J+':'))errp=m.slice(('dpe:'+J+':').length)}}
+   if(errp){await iqDel(J);throw new Error(errp)}
+   if(impr){await iqDel(J);paso('Impresas '+n+' guías de una sola vez ✓','ok',100);T.textContent='✓ Impreso en la LABEL 4 ('+n+' guías, de una sola vez)'}
+   else{paso('La computadora todavía no confirma: quedó en cola y se imprime en cuanto la reciba','ok');T.textContent='Enviado. La computadora todavía no confirma: se imprime en cuanto lo reciba (quedó en cola).'}
+   setTimeout(colaImp,3000);return}
+  const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_')+'_'+Math.random().toString(36).slice(2,6);const ps=await partes(P0.blob,P0.n);const N2=ps.length;
   const jobs=ps.map((_,i)=>N2>1?base+'_p'+String(i+1).padStart(2,'0')+'de'+String(N2).padStart(2,'0'):base);const t0=Math.floor(Date.now()/1000)-5;
   for(let i=0;i<N2;i++){const job=jobs[i];await iqPut({job,bytes:ps[i],t0:Date.now(),sent:Date.now()});let ok=false,err=null;
    for(let r=0;r<4&&!ok;r++){try{await enviar(ps[i],job);ok=true}catch(e){err=e;if(r<3){T.textContent='Reintentando el envío…';await new Promise(z=>setTimeout(z,5000*(r+1)))}}}
@@ -666,7 +677,7 @@ async function dpActivo(){try{const{topic}=await deriva(await codigo(true));if(!
   if((mm=x.match(/^dpi:([^:]+):(\d+):(\d+):(.*)$/))){const j=J[mm[1]]||(J[mm[1]]={});j.tot=+mm[2];j.t0=+mm[3];try{j.quien=decodeURIComponent(mm[4])}catch(e){j.quien=''}j.ult=Math.max(j.ult||0,t)}
   else if((mm=x.match(/^dp:([^:]+):fin:/))){(J[mm[1]]||(J[mm[1]]={})).fin=1}
   else if((mm=x.match(/^dp[rpe]?:([^:]+):/))){const j=J[mm[1]]||(J[mm[1]]={});j.ult=Math.max(j.ult||0,t);const q=x.match(/^dp:[^:]+:(\d+)\/(\d+)/);if(q){j.tot=j.tot||+q[2];if(!j.t0)j.t0=t}}}
- const ahora=Date.now()/1000;const act=Object.entries(J).filter(([k,v])=>!v.fin&&v.ult&&ahora-v.ult<720).sort((a,b)=>(b[1].t0||0)-(a[1].t0||0));return act.length?Object.assign({J:act[0][0]},act[0][1]):null}catch(e){return null}}
+ const ahora=Date.now()/1000;const act=Object.entries(J).filter(([k,v])=>/^dp\d/.test(k)&&!v.fin&&v.ult&&ahora-v.ult<720).sort((a,b)=>(b[1].t0||0)-(a[1].t0||0));return act.length?Object.assign({J:act[0][0]},act[0][1]):null}catch(e){return null}}
 function verAjeno(ac){if(!ac||ocupado||LS.get(JK,null))return;LS.set(JK,{J:ac.J,t0:(ac.t0||Math.floor(Date.now()/1000))-5,tot:ac.tot||0,ids:[],ts:Date.now(),ajeno:1,quien:ac.quien||''});try{subtab('P')}catch(e){}sigue()}
 /* 10/12: ACTIVIDAD COMPARTIDA. Cada proceso (imprimir, lote, cierre, devoluciones, inventario, cancelar) avisa 'act:{...}' y los DEMAS aparatos lo muestran abajo con su avance. */
 const DEVID=(()=>{let d=LS.get('devId','');if(!d){d=Math.random().toString(36).slice(2,8);LS.set('devId',d)}return d})();const ACT=new Map();
