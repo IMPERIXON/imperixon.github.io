@@ -403,12 +403,12 @@ $('oRc').onclick=()=>{if(!confirm('¿Cambiaste el rollo? Empieza en 500 y se des
 function ajusta(n){const r=rolloGet();r.base=r.tam-n-r.G.length;rolloSet(r);PCR={u:r.tam-n,tam:r.tam,t:Date.now()};LS.set('rolloPC',PCR);pintaRollo();rolloPC(r.tam-n,r.tam)}
 $('oRa').onclick=()=>{const r=rolloGet();const v=prompt('¿Cuántas etiquetas quedan en el rollo?',String(tamR(r)-usadas(r)));if(v==null)return;const n=parseInt(v,10);if(isNaN(n)||n<0||n>r.tam){alert('Número no válido');return}ajusta(n)};
 /* ---------- lotes ---------- */
-async function crearLote(ords){const os=ords.filter(o=>sh(o).labelUrl);if(!os.length)return null;const AL='lo'+rk();window.actPub(AL,'Creando lote con '+os.length+' guías','run');const it=new Map();
+async function crearLote(ords){const os=ords.filter(o=>sh(o).labelUrl);if(!os.length)return null;const AL='lo'+rk();window.actPub(AL,'Lote en Drop','run',null,['… Crear lote con '+os.length+' guías']);const it=new Map();
  for(const o of os)for(const p of(o.productSnapshots||[])){const q=p.quantity||1;const k=(p.productId||'')+'|'+(p.productVariantId||'')+'|'+q;let x=it.get(k);if(!x){x={productId:p.productId,productVariantId:p.productVariantId||null,unitsPerOrder:q,totalUnits:0,orderIds:[]};it.set(k,x)}if(!x.orderIds.includes(o.id)){x.orderIds.push(o.id);x.totalUnits=x.unitsPerOrder*x.orderIds.length}}
  const items=[...it.values()];const body={orderIds:os.map(o=>o.id),orderLabels:os.map(o=>({orderId:o.id,labelUrl:sh(o).labelUrl})),items,totalUnits:items.reduce((s,x)=>s+x.totalUnits,0)};
- try{const r=await api('/batches',{method:'POST',body});const x=r.data||r;window.actPub(AL,'Lote creado'+(x&&x.batchNumber?': '+x.batchNumber:'')+' · '+os.length+' guías','ok');return x}catch(e){window.actPub(AL,'No se pudo crear el lote: '+e.message,'err');if(e.message!=='auth')alert('No se pudo crear el lote en Drop: '+e.message);return null}}
+ try{const r=await api('/batches',{method:'POST',body});const x=r.data||r;window.actPub(AL,'Lote en Drop','ok',100,['✓ Crear lote con '+os.length+' guías · '+((x&&x.batchNumber)||'creado')]);return x}catch(e){window.actPub(AL,'Lote en Drop','err',null,['✕ Crear lote con '+os.length+' guías · '+e.message]);if(e.message!=='auth')alert('No se pudo crear el lote en Drop: '+e.message);return null}}
 const bajar=f=>{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
-async function manifiesto(b){const r=await api('/batches/'+b.id+'/manifest',{raw:true});return new File([await r.blob()],'manifiesto_'+(b.batchNumber||b.id)+'.pdf',{type:'application/pdf'})}
+async function manifiesto(b){if(b.virtual)return manifUnido(b);const r=await api('/batches/'+b.id+'/manifest',{raw:true});return new File([await r.blob()],'manifiesto_'+(b.batchNumber||b.id)+'.pdf',{type:'application/pdf'})}
 const txtLote=b=>(b.batchNumber||'Lote')+' · '+N(b.totalOrders)+' guías · '+N(b.totalUnits)+' unidades';
 const WAK='lotesWA';const waSet=()=>new Set(LS.get(WAK,[]));const waMark=(id,on)=>{const st=waSet();on?st.add(id):st.delete(id);LS.set(WAK,[...st])};
 if(!LS.get('waDesde',0))LS.set('waDesde',new Date(2026,11,3,19,0).getTime());
@@ -418,14 +418,34 @@ const diaLote=b=>{const d=new Date(b.createdAt);const f=f2(d);const t=cierres()[
 async function lotesDe(F){const[y,mo,dd]=F.split('-').map(Number);const a=new Date(y,mo-1,dd-3),z=new Date(y,mo-1,dd,23,59,59,999);
  const r=await api('/batches?page=1&limit=100&dateFrom='+encodeURIComponent(a.toISOString())+'&dateTo='+encodeURIComponent(z.toISOString()));return((r.data&&r.data.data)||[]).filter(b=>diaLote(b)===F).sort((x,y)=>new Date(x.createdAt)-new Date(y.createdAt))}
 window.lotesDe=lotesDe;
-async function guiasLote(b){const x=(await api('/batches/'+b.id)).data;const ords=ordena((x.orders||[]).filter(o=>o.labelUrl).map(o=>({id:o.id,shipping:{labelUrl:o.labelUrl,shipmentNumber:o.shipmentNumber},productSnapshots:(o.lines||[]).map(l=>({productName:l.productName,quantity:l.quantity})),orderInfo:{}})));
+/* 10/12: LOTE UNIDO en la app (no se toca Drop): junta varios lotes (y guias sueltas) en un solo PDF de guias / manifiesto para WhatsApp */
+const ordLote=o=>({id:o.id,shipping:{labelUrl:o.labelUrl,shipmentNumber:o.shipmentNumber},productSnapshots:(o.lines||[]).map(l=>({productName:l.productName,quantity:l.quantity})),orderInfo:{}});
+async function pdfJunta(bufs){await ldPL();const{PDFDocument}=PDFLib;const d=await PDFDocument.create();for(const b of bufs){const s2=await PDFDocument.load(b);const ps=await d.copyPages(s2,s2.getPageIndices());ps.forEach(p=>d.addPage(p))}return await d.save()}
+async function guiasUnido(b){const vis=new Set();let ords=[];for(const p of b.partes){const x=(await api('/batches/'+p.id)).data||{};for(const o of(x.orders||[]))if(o.labelUrl&&!vis.has(o.id)){vis.add(o.id);ords.push(ordLote(o))}}
+ for(const id of(b.sueltas||[])){const o=DES.find(z=>z.id===id);if(o&&sh(o).labelUrl&&!vis.has(id)){vis.add(id);ords.push(o)}}ords=ordena(ords);const us=ords.map(o=>sh(o).labelUrl);if(!us.length)throw new Error('no hay guías');
+ const bufs=[];for(let k=0;k<us.length;k+=50){const r=await api('/orders/labels/bulk',{method:'POST',body:{labelUrls:us.slice(k,k+50)},raw:true});bufs.push(new Uint8Array(await(await r.blob()).arrayBuffer()))}
+ let bytes=bufs.length===1?bufs[0]:await pdfJunta(bufs);try{const q={};ords.forEach(o=>{if(guia(o))q[guia(o).replace(/-1$/,'')]=und(o)});bytes=(await arregla(bytes,q)).bytes}catch(e){}
+ return new File([bytes],'guias_'+b.batchNumber+'.pdf',{type:'application/pdf'})}
+async function manifUnido(b){const bufs=[];for(const p of b.partes){const r=await api('/batches/'+p.id+'/manifest',{raw:true});bufs.push(new Uint8Array(await(await r.blob()).arrayBuffer()))}return new File([await pdfJunta(bufs)],'manifiesto_'+b.batchNumber+'.pdf',{type:'application/pdf'})}
+async function unirLotesUI(ls,F,C,ub){ub.disabled=true;const P=el('div','dv pen');P.append(el('div','c','Unir lotes en uno (solo en la app, para mandar a WhatsApp)'),el('div','p','En Drop los lotes se quedan igual. Marca cuáles juntar:'));
+ const yaU=new Set(LS.get('lotesUnidos',[]).flatMap(u=>u.partes.map(p=>p.id)));const cks=[];
+ ls.forEach(b=>{const l=el('label');l.style.cssText='display:flex;gap:8px;align-items:center;padding:4px 0';const c=el('input');c.type='checkbox';c.checked=!yaU.has(b.id);l.append(c,el('span',null,(b.batchNumber||'Lote')+' · '+hh(b.createdAt)+' · '+N(b.totalOrders)+' guías'+(yaU.has(b.id)?' (ya está en un lote unido)':'')));cks.push([c,b]);P.append(l)});
+ let sin=[];try{const en=await lidsCarga();if(en)sin=DES.filter(o=>guia(o)&&sh(o).labelUrl&&!esCx(o)&&!en.has(o.id)&&oi(o).dispatchedAt&&diaLote({createdAt:oi(o).dispatchedAt})===F)}catch(e){}
+ let cS=null;if(sin.length){const l=el('label');l.style.cssText='display:flex;gap:8px;align-items:center;padding:4px 0';cS=el('input');cS.type='checkbox';cS.checked=true;l.append(cS,el('span',null,'Guías sin lote de ese día ('+sin.length+'): '+sin.map(guia).join(', ')));P.append(l)}
+ const bb=el('div','b');const ok=el('button','pri','Crear lote unido');const no=el('button','sm','Cancelar');no.onclick=()=>{P.remove();ub.disabled=false};
+ ok.onclick=()=>{const sel=cks.filter(([c])=>c.checked).map(([,b])=>b);const su=cS&&cS.checked?sin:[];if(sel.length+(su.length?1:0)<1){alert('Marca al menos un lote');return}
+  const t=new Date();const u={id:'u'+t.getTime().toString(36),virtual:1,batchNumber:'UNIDO-'+String(t.getHours()).padStart(2,'0')+String(t.getMinutes()).padStart(2,'0'),createdAt:sel.length?sel.map(b=>b.createdAt).sort()[0]:t.toISOString(),
+   totalOrders:sel.reduce((a,b)=>a+(b.totalOrders||0),0)+su.length,totalUnits:sel.reduce((a,b)=>a+(b.totalUnits||0),0)+su.reduce((a,o)=>a+und(o),0),partes:sel.map(b=>({id:b.id,batchNumber:b.batchNumber})),sueltas:su.map(o=>o.id)};
+  LS.set('lotesUnidos',LS.get('lotesUnidos',[]).concat([u]).slice(-60));try{window.actPub('un'+rk(),'Lote unido '+u.batchNumber+': '+u.partes.map(p=>p.batchNumber).join(' + ')+(su.length?' + '+su.length+' sueltas':'')+' · '+u.totalOrders+' guías','ok')}catch(e){}cargaLotes()};
+ bb.append(ok,no);P.append(bb);ub.after(P)}
+async function guiasLote(b){if(b.virtual)return guiasUnido(b);const x=(await api('/batches/'+b.id)).data;const ords=ordena((x.orders||[]).filter(o=>o.labelUrl).map(o=>({id:o.id,shipping:{labelUrl:o.labelUrl,shipmentNumber:o.shipmentNumber},productSnapshots:(o.lines||[]).map(l=>({productName:l.productName,quantity:l.quantity})),orderInfo:{}})));
  const us=ords.map(o=>sh(o).labelUrl);if(!us.length)throw new Error('el lote no tiene guías');let blob;
  if(us.length===1){const r=await fetch(us[0]);if(!r.ok)throw new Error('HTTP '+r.status);blob=await r.blob()}else{const r=await api('/orders/labels/bulk',{method:'POST',body:{labelUrls:us},raw:true});blob=await r.blob()}
  try{const q={};ords.forEach(o=>{if(guia(o))q[guia(o).replace(/-1$/,'')]=und(o)});blob=(await arregla(new Uint8Array(await blob.arrayBuffer()),q)).bytes}catch(e){}
  return new File([blob],'guias_'+(b.batchNumber||b.id)+'.pdf',{type:'application/pdf'})}
 const DOCC=new Map();const docLote=async(b,k)=>{const key=b.id+k;if(!DOCC.has(key))DOCC.set(key,await(k==='m'?manifiesto(b):guiasLote(b)));return DOCC.get(key)};
 function botonCompartir(b,pri,alMandar,k){k=k||'g';const nom=k==='m'?'manifiesto':'guías';const lab='Compartir '+nom+' a WhatsApp';const bt=el('button',pri?'pri':'sm',lab);let f=null;
- const share=async()=>{if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txtLote(b)});waMark(b.id,true);bt.textContent=lab;if(alMandar)alMandar()}catch(e){if(e.name==='NotAllowedError')bt.textContent='Toca otra vez para compartir'}}else{bajar(f);alert('Este navegador no comparte archivos directo: se descargó el PDF.')}};
+ const share=async()=>{if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txtLote(b)});waMark(b.id,true);if(b.partes)b.partes.forEach(p=>waMark(p.id,true));bt.textContent=lab;if(alMandar)alMandar()}catch(e){if(e.name==='NotAllowedError')bt.textContent='Toca otra vez para compartir'}}else{bajar(f);alert('Este navegador no comparte archivos directo: se descargó el PDF.')}};
  bt.onclick=async()=>{if(f)return share();bt.disabled=true;bt.textContent='Preparando '+nom+'…';try{f=await docLote(b,k)}catch(e){alert('No se pudo preparar el PDF: '+e.message);bt.textContent=lab;bt.disabled=false;return}bt.disabled=false;bt.textContent=lab;share()};return bt}
 function abrirBajar(b,k){const o=el('button','sm','Abrir'),d=el('button','sm','Descargar');
  o.onclick=async()=>{o.disabled=true;try{const f=await docLote(b,k);const u=URL.createObjectURL(f);if(!window.open(u,'_blank'))bajar(f)}catch(e){alert('No se pudo abrir: '+e.message)}o.disabled=false};
@@ -437,6 +457,7 @@ function tarjetaLote(b,abierto){const d=el('div','dv lote');const top=el('div','
  const tw=el('div');tw.style.cssText='display:flex;gap:4px;background:var(--soft);border-radius:8px;padding:2px;margin-top:8px';const acc=el('div','b');
  const opc=k=>{const x=el('button','sm',k==='g'?'Guías del lote':'Manifiesto');x.style.cssText='flex:1;border:0;background:transparent';x.onclick=()=>{LS.set('docLote',k);pintaT()};return x};const bG=opc('g'),bM=opc('m');tw.append(bG,bM);
  const pintaT=()=>{const k=LS.get('docLote','g');[[bG,'g'],[bM,'m']].forEach(([x,kk])=>{const on=kk===k;x.style.background=on?'var(--panel)':'transparent';x.style.boxShadow=on?'0 1px 2px rgba(0,0,0,.1)':'none';x.style.color=on?'var(--ink)':'var(--mut)'});acc.innerHTML='';acc.append(botonCompartir(b,abierto,()=>{pintaWA();pintaFaltanWA()},k),...abrirBajar(b,k))};pintaT();
+ if(b.virtual){v.hidden=true;d.style.borderLeft='5px solid #7c3aed';d.insertBefore(el('div','p','Lote unido en la app: '+b.partes.map(p=>p.batchNumber).join(' + ')+(b.sueltas&&b.sueltas.length?' + '+b.sueltas.length+(b.sueltas.length===1?' guía sin lote':' guías sin lote'):'')),d.children[2]||null);const del=el('button','sm','Quitar lote unido');del.onclick=()=>{if(!confirm('¿Quitar este lote unido de la app? (en Drop no cambia nada)'))return;LS.set('lotesUnidos',LS.get('lotesUnidos',[]).filter(x=>x.id!==b.id));cargaLotes()};bb.append(del)}
  bb.append(v,mk);d.append(tw,acc,bb,det);pintaWA();let listo=false;
  const abre=async()=>{det.hidden=!det.hidden;v.textContent=det.hidden?'Ver detalle':'Ocultar';if(listo||det.hidden)return;listo=true;det.append(el('div','p','Cargando…'));
   try{const x=(await api('/batches/'+b.id)).data;det.innerHTML='';const os=x.orders||[];const m={};os.forEach(o=>(o.lines||[]).forEach(l=>{m[l.productName]=(m[l.productName]||0)+(l.quantity||0)}));
@@ -468,6 +489,8 @@ async function cargaLotes(){const C=$('oLL'),F=$('oLF');if(!F.value)F.value=f2(n
       s2.onclick=async()=>{if(!confirm('¿Crear un lote con estas '+sin.length+' guías SIN imprimirlas? (úsalo solo si ya están impresas)'))return;p.disabled=s2.disabled=true;s2.textContent='Creando…';const x=await crearLote(sin);if(!x){p.disabled=s2.disabled=false;s2.textContent='Solo crear lote (ya las imprimí)';alert('No se pudo crear el lote')}else hecho(x)};
       bb.append(p,s2,v);d.append(bb,L2);box.append(d)}}}}
   const tg=ls.reduce((s,b)=>s+(b.totalOrders||0),0),tu=ls.reduce((s,b)=>s+(b.totalUnits||0),0);if(ls.length)C.append(el('p','p',ls.length+(ls.length===1?' lote':' lotes')+' · '+N(tg)+' guías · '+N(tu)+' unidades'));
+  LS.get('lotesUnidos',[]).filter(u=>diaLote(u)===F.value).forEach(u=>C.append(tarjetaLote(u)));
+  if(ls.length){const ub=el('button','sm','Unir lotes en uno (para WhatsApp)');ub.style.margin='4px 0 8px';ub.onclick=()=>unirLotesUI(ls,F.value,C,ub);C.append(ub)}
   ls.forEach(b=>C.append(tarjetaLote(b)));if(!ls.length)C.append(el('div','p','No hay lotes ese día'))}
  catch(e){C.innerHTML='';C.append(el('div','p',e.message==='auth'?'La sesión de Drop venció: entra otra vez en la pestaña Drop.':'No se pudieron cargar los lotes: '+e.message))}}
 window.pintaLotesRonda=(L,dia,hx)=>{return true;if(!tok())return false;L.append(el('div','p','Cargando lotes de Drop…'));
@@ -570,12 +593,12 @@ async function imprimir(){if(!PDF)return;const P0=PDF;const AI='im'+rk();const n
    const pay=new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids:P0.ids,solo_pdf:true}));await iqPut({job:J,bytes:pay,t0:Date.now(),sent:Date.now()});
    let ok=false,err=null;for(let r=0;r<4&&!ok;r++){try{await enviar(pay,J);ok=true}catch(e){err=e;if(r<3){T.textContent='Reintentando el envío…';await new Promise(z=>setTimeout(z,5000*(r+1)))}}}
    if(!ok){await iqDel(J);throw err}
-   paso('Lista de '+P0.ids.length+' guías enviada: la computadora arma el PDF y lo imprime de una sola vez','run',25);T.textContent='Enviado · la computadora arma el PDF e imprime todo de una vez…';
+   const S=[{t:'Enviar la lista a la computadora',e:'ok',x:P0.ids.length+' guías'},{t:'Armar el PDF con cantidades',e:'run'},{t:'Imprimir en la LABEL 4 (todo de una vez)',e:''}];const ic=e=>e==='ok'?'✓ ':e==='err'?'✕ ':e==='warn'?'! ':e==='run'?'… ':'○ ';const pubS=(e,p)=>{try{window.actPub(AI,ttl,e,p,S.map(z=>ic(z.e)+z.t+(z.x?' · '+z.x:'')))}catch(x){}};pubS('run',30);T.textContent='Enviado · la computadora arma el PDF e imprime todo de una vez…';
    const{topic}=await deriva(await codigo(true));const fin=Date.now()+300000;let pdfOk=false,impr=false,errp='';
-   while(Date.now()<fin&&!impr&&!errp){await new Promise(z=>setTimeout(z,8000));for(const m of await acks(topic,t0)){if(!pdfOk&&m.startsWith('dpp:'+J+':')){pdfOk=true;paso('PDF armado en la computadora: '+m.split(':')[2]+' guías · imprimiendo','run',70);T.textContent='Imprimiendo en la LABEL 4…'}else if(m===J)impr=true;else if(m.startsWith('dpe:'+J+':'))errp=m.slice(('dpe:'+J+':').length)}}
-   if(errp){await iqDel(J);throw new Error(errp)}
-   if(impr){await iqDel(J);paso('Impresas '+n+' guías de una sola vez ✓','ok',100);T.textContent='✓ Impreso en la LABEL 4 ('+n+' guías, de una sola vez)'}
-   else{paso('La computadora todavía no confirma: quedó en cola y se imprime en cuanto la reciba','ok');T.textContent='Enviado. La computadora todavía no confirma: se imprime en cuanto lo reciba (quedó en cola).'}
+   while(Date.now()<fin&&!impr&&!errp){await new Promise(z=>setTimeout(z,8000));for(const m of await acks(topic,t0)){if(!pdfOk&&m.startsWith('dpp:'+J+':')){pdfOk=true;S[1]={t:S[1].t,e:'ok',x:m.split(':')[2]+' guías'};S[2].e='run';pubS('run',70);T.textContent='Imprimiendo en la LABEL 4…'}else if(m===J)impr=true;else if(m.startsWith('dpe:'+J+':'))errp=m.slice(('dpe:'+J+':').length)}}
+   if(errp){await iqDel(J);(S[1].e==='run'?S[1]:S[2]).e='err';S[1].x=S[1].x||errp;pubS('err');T.textContent='No se pudo imprimir: '+errp;return}
+   if(impr){await iqDel(J);S[1].e='ok';S[2]={t:S[2].t,e:'ok',x:n+' guías'};pubS('ok',100);T.textContent='✓ Impreso en la LABEL 4 ('+n+' guías, de una sola vez)'}
+   else{S[pdfOk?2:1].e='warn';S[pdfOk?2:1].x='la computadora todavía no confirma: quedó en cola';pubS('ok');T.textContent='Enviado. La computadora todavía no confirma: se imprime en cuanto lo reciba (quedó en cola).'}
    setTimeout(colaImp,3000);return}
   const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_')+'_'+Math.random().toString(36).slice(2,6);const ps=await partes(P0.blob,P0.n);const N2=ps.length;
   const jobs=ps.map((_,i)=>N2>1?base+'_p'+String(i+1).padStart(2,'0')+'de'+String(N2).padStart(2,'0'):base);const t0=Math.floor(Date.now()/1000)-5;
@@ -681,7 +704,7 @@ async function dpActivo(){try{const{topic}=await deriva(await codigo(true));if(!
 function verAjeno(ac){if(!ac||ocupado||LS.get(JK,null))return;LS.set(JK,{J:ac.J,t0:(ac.t0||Math.floor(Date.now()/1000))-5,tot:ac.tot||0,ids:[],ts:Date.now(),ajeno:1,quien:ac.quien||''});try{subtab('P')}catch(e){}sigue()}
 /* 10/12: ACTIVIDAD COMPARTIDA. Cada proceso (imprimir, lote, cierre, devoluciones, inventario, cancelar) avisa 'act:{...}' y los DEMAS aparatos lo muestran abajo con su avance. */
 const DEVID=(()=>{let d=LS.get('devId','');if(!d){d=Math.random().toString(36).slice(2,8);LS.set('devId',d)}return d})();const ACT=new Map();
-window.actPub=(i,t,e,p,x)=>{okPub('act:'+JSON.stringify({i,d:DEVID,q:quienSoy(),t:String(t).slice(0,140),e:e||'run',p:p==null?null:Math.round(p),x:x?x.slice(-8).map(z=>String(z).slice(0,120)):null,h:Date.now()}))};const ACTUI=new Map();
+window.actPub=(i,t,e,p,x)=>{try{const a={i,d:DEVID,q:'este aparato',t:String(t),e:e||'run',p:p==null?null:Math.round(p),x:x?x.slice(-10):null,h:Date.now(),v:Date.now()};ACT.set(i,Object.assign({},ACT.get(i)||{},a));pintaAct()}catch(z){}okPub('act:'+JSON.stringify({i,d:DEVID,q:quienSoy(),t:String(t).slice(0,140),e:e||'run',p:p==null?null:Math.round(p),x:x?x.slice(-8).map(z=>String(z).slice(0,120)):null,h:Date.now()}))};const ACTUI=new Map();
 function actRecibe(a){if(!a||!a.i||a.d===DEVID)return;const prev=ACT.get(a.i);ACT.set(a.i,Object.assign({},prev||{},a,{v:Date.now()}));pintaAct();if(a.e!=='run'){setTimeout(()=>{try{carga()}catch(e){}},2500)}}setInterval(()=>{if(ACT.size)pintaAct()},60000);
 function pintaAct(){let c=$('actBox');if(!c){c=el('div');c.id='actBox';c.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:60;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-height:60vh;overflow:auto';document.body.append(c)}
  const now=Date.now();for(const[k,a]of ACT)if((a.e==='run'&&now-a.v>900000)||(a.e!=='run'&&now-a.v>1800000))ACT.delete(k);c.innerHTML='';
@@ -1451,7 +1474,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    Cada dispositivo publica una copia cifrada (AES-GCM, clave derivada del código de impresora) en ntfy
    (tema <canal>-sync). Los demás la reciben, la mezclan por fecha de cada dato y la guardan.
    La computadora guarda la última copia y la vuelve a publicar cada 2 h para que nunca se pierda. */
-(()=>{const SK={gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'v',editOf:'v',hist:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
+(()=>{const SK={gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'v',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'v',editOf:'v',hist:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
  const RECARGA=new Set(['devol','hist','editOf','rolloPC']);
  const hs=s=>{s=s==null?'∅':String(s);let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h.toString(36)+':'+s.length};
  const vacio=r=>r==null||r===''||r==='[]'||r==='{}'||r==='null'||r==='""';
