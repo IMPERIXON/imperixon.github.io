@@ -1120,10 +1120,10 @@ let psF=false,psBo=5000,psT=0;
 async function psFlush(){if(psF)return;psF=true;clearTimeout(psT);try{const t=await psTopic();if(!t)return;for(;;){const Q=LS.get('psOut',[]);if(!Q.length){psBo=5000;break}const x=Q[0];
   const r=await fetch('https://ntfy.sh/'+t,{method:'POST',body:JSON.stringify(await uCifra(x.ev))});if(!r.ok)throw new Error('HTTP '+r.status);
   LS.set('psOut',LS.get('psOut',[]).filter(y=>y.i!==x.i))}}
- catch(e){psT=setTimeout(psFlush,psBo);psBo=Math.min(psBo*2,120000)}finally{psF=false}}
+ catch(e){psT=setTimeout(psFlush,psBo);window.PSNEXT=Date.now()+psBo;psBo=Math.min(psBo*2,120000)}finally{psF=false}}
 window.PSPEND=()=>{const Q=LS.get('psOut',[]);return Q.length?{n:Q.length,t:Q[0].t}:null};
 document.addEventListener('visibilitychange',()=>{if(LS.get('psOut',[]).length){psBo=5000;psFlush()}if(!document.hidden)psPoll()});
-window.addEventListener('online',()=>{psBo=5000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&!psF)psFlush()},30000);setTimeout(psFlush,3000);
+window.addEventListener('online',()=>{psBo=5000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&!psF&&Date.now()>(window.PSNEXT||0))psFlush()},30000);setTimeout(psFlush,3000);
 async function psPoll(){if(PSY.run)return;PSY.run=true;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text());
  for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;PSY.since=m.id;let ev;try{ev=await uDescifra(JSON.parse(m.message))}catch(e){continue}
   if(ev.a==='cx'||ev.a==='ucx'){const L=LS.get('canceladasApp',[]);const i=L.findIndex(x=>x.id===ev.id);if(ev.a==='cx'&&i<0){L.push({id:ev.id,g:ev.g,n:ev.n,t:ev.t,app:true,u:ev.u});LS.set('canceladasApp',L);ch=true}else if(ev.a==='ucx'&&i>=0){L.splice(i,1);LS.set('canceladasApp',L);ch=true}continue}
@@ -1564,7 +1564,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
  async function publica(){if(!await prepara())return;const g0=M.sucio||0;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},CK,new TextEncoder().encode(JSON.stringify(copia())));
   const body='NUBE1:'+b64(iv)+':'+b64(ct);const r=await fetch('https://ntfy.sh/'+TOP,{method:'PUT',headers:{Filename:'nube.txt'},body});if(!r.ok)throw new Error('HTTP '+r.status);ULT=Date.now();if((M.sucio||0)===g0){M.sucio=0;M.desde=0}guardaM();estado()}
  async function abre(txt){if(!txt.startsWith('NUBE1:'))return null;const[,iv,ct]=txt.split(':');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv)},CK,ub(ct));return JSON.parse(new TextDecoder().decode(pt))}
- let SINCE='12h',LISTO=false,ULT=0,corre=false,tPub=0,tPubT=0;const tPubVivo=()=>false;
+ let SINCE='12h',LISTO=false,ULT=0,corre=false,tPub=0,tPubT=0;const tPubVivo=()=>tPubT>Date.now();
  async function recibe(){if(corre||!await prepara())return new Set();corre=true;const tot=new Set();
   try{const txt=await fetch('https://ntfy.sh/'+TOP+'/json?poll=1&since='+SINCE,{cache:'no-store'}).then(r=>r.text());const ms=[];
    for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;SINCE=m.id;ms.push(m)}
@@ -1572,7 +1572,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    const lista=LISTO?ms:ms.slice(-15);
    for(const m of lista){try{let t=m.message||'';if(m.attachment&&m.attachment.url){const r=await fetch(m.attachment.url);if(!r.ok)continue;t=await r.text()}const s=await abre(t);if(!s||s.dv===M.dv&&LISTO)continue;mezcla(s).forEach(k=>tot.add(k));if(s.t>ULT&&s.dv!==M.dv)ULT=Math.max(ULT,s.t)}catch(e){}}}
   catch(e){}finally{corre=false}return tot}
- let boP=15000;const programa=d=>{clearTimeout(tPub);tPub=setTimeout(()=>publica().then(()=>{boP=15000}).catch(()=>{estado();programa(boP);boP=Math.min(boP*2,240000)}),d==null?1200:d)};
+ let boP=15000;const programa=d=>{clearTimeout(tPub);tPubT=Date.now()+(d==null?1200:d);tPub=setTimeout(()=>publica().then(()=>{boP=15000}).catch(()=>{estado();programa(boP);boP=Math.min(boP*2,240000)}),d==null?1200:d)};
  function estado(){let d=document.getElementById('nubeEst');const ps=window.PSPEND&&window.PSPEND();const pend=(M.sucio&&M.desde&&Date.now()-M.desde>10000)||(ps&&Date.now()-ps.t>10000);
   if(!pend){if(d)d.remove();return}if(!d){d=document.createElement('div');d.id='nubeEst';d.style.cssText='position:fixed;left:12px;bottom:12px;z-index:70;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:999px;padding:6px 12px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12)';d.onclick=()=>{d.textContent='Subiendo…';programa(0);try{window.dispatchEvent(new Event('online'))}catch(e){}};document.body.append(d)}
   d.textContent=(navigator.onLine===false?'Sin internet · ':'')+'⟳ '+(ps?ps.n+(ps.n===1?' escaneo':' escaneos')+' de salida y cambios':'Cambios')+' sin pasar a los otros dispositivos (toca para reintentar)'}
@@ -1581,7 +1581,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
  async function inicio(){escanea();await recibe();LISTO=true;
   if(!M.pub2){M.pub2=1;M.sucio=(M.sucio||0)+1;M.desde=Date.now();guardaM()}
   if(escanea()||M.sucio||!ULT||Date.now()-ULT>6*3600e3)programa();
-  setInterval(()=>{estado();if(M.sucio&&!tPubVivo())programa(0)},20000);setInterval(estado,5000);
+  setInterval(()=>{estado();if(M.sucio&&!tPubVivo()&&Date.now()-tPubT>60000)programa(0)},20000);setInterval(estado,5000);
   window.addEventListener('online',()=>{if(M.sucio)programa(0)});
   setInterval(()=>{if(escanea())programa()},1500);
   // 09/12: los cambios de otros dispositivos llegan al instante (ntfy en vivo) y se aplican sin recargar
