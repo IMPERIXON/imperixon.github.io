@@ -615,7 +615,11 @@ async function enviar(bytes,job){const code=await codigo();if(!code)throw new Er
  const hk=await crypto.subtle.importKey('raw',mk,{name:'HMAC',hash:'SHA-256'},false,['sign']);const mac=new Uint8Array(await crypto.subtle.sign('HMAC',hk,cat(iv,ct)));
  const r=await fetch('https://ntfy.sh/'+topic,{method:'PUT',headers:{Filename:job+'.bin'},body:cat(new TextEncoder().encode('ADP1'),iv,mac,ct)});
  if(!r.ok)throw new Error(r.status===413?'archivo muy grande':'HTTP '+r.status);return topic}
-async function acks(topic,since){try{const a=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since='+since).then(x=>x.text());return a.split('\n').filter(l=>l.trim()).map(l=>{try{return JSON.parse(l).message||''}catch(e){return ''}})}catch(e){return[]}}
+function ackPush(L){const B=window.ACKB||(window.ACKB=[]);const ids=window.ACKI||(window.ACKI=new Set());for(const j of L){if(!j||j.event&&j.event!=='message')continue;const id=j.id||(j.time+':'+j.message);if(ids.has(id))continue;ids.add(id);B.push({t:+j.time||Math.floor(Date.now()/1000),m:j.message||''})}if(B.length>3000)B.splice(0,B.length-2000)}
+const ackL=()=>(window.ACKB||[]);
+async function acks(topic,since){const v=window.ACKV;if(v&&v<=since*1000&&Date.now()-(window.ACKP||0)<60000)return ackL().filter(x=>x.t>=since).map(x=>x.m);
+ try{const r=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since='+since,{cache:'no-store'});if(!r.ok)throw 0;const a=await r.text();ackPush(a.split('\n').filter(l=>l.trim()).map(l=>{try{return JSON.parse(l)}catch(e){return null}}));window.ACKP=Date.now()}catch(e){}
+ return ackL().filter(x=>x.t>=since).map(x=>x.m)}
 async function manda(bytes,job,pref,ms,onSent){const t0=Math.floor(Date.now()/1000)-2;const topic=await enviar(bytes,job);if(onSent)onSent();
  const fin=Date.now()+(ms||120000);while(Date.now()<fin){await new Promise(z=>setTimeout(z,8000));for(const m of await acks(topic,t0))if(m===pref||m.startsWith(pref+':'))return m}
  return null}
@@ -759,7 +763,7 @@ async function actInicial(){try{const{topic}=await deriva(await codigo(true));if
 setTimeout(actInicial,6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(actInicial,2000)});
 async function vigilaDp(){if(ocupado||LS.get(JK,null)||!tok())return;const ac=await dpActivo();if(ac)verAjeno(ac)}
 (async()=>{try{const code=await codigo(true);if(!code)return;const{topic}=await deriva(code);if(!topic)return;let tv=null;
- let boA=30000;const abre=()=>{try{const es=new EventSource('https://ntfy.sh/'+topic+'-ok/sse');es.onopen=()=>{boA=30000};es.onmessage=e=>{try{const m=JSON.parse(e.data).message||'';if(/^act:/.test(m)){actRecibe(JSON.parse(m.slice(4)));return}if(/^dpi?:/.test(m)){clearTimeout(tv);tv=setTimeout(vigilaDp,1500)}}catch(x){}};es.onerror=()=>{try{es.close()}catch(x){}setTimeout(abre,boA);boA=Math.min(boA*2,600000)}}catch(e){}};
+ let boA=30000;const abre=()=>{try{const es=new EventSource('https://ntfy.sh/'+topic+'-ok/sse');es.onopen=()=>{boA=30000;window.ACKV=Date.now()};es.onmessage=e=>{try{const J0=JSON.parse(e.data);const m=J0.message||'';ackPush([J0]);if(/^act:/.test(m)){actRecibe(JSON.parse(m.slice(4)));return}if(/^dpi?:/.test(m)){clearTimeout(tv);tv=setTimeout(vigilaDp,1500)}}catch(x){}};es.onerror=()=>{window.ACKV=0;try{es.close()}catch(x){}setTimeout(abre,boA);boA=Math.min(boA*2,600000)}}catch(e){}};
  abre();setTimeout(vigilaDp,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(vigilaDp,1500)})}catch(e){}})();
 function barra(){let bar=$('oDBb');if(!bar){bar=el('div','track');bar.id='oDBb';bar.style.height='10px';const f=el('div','fill');f.id='oDBf';bar.append(f);$('oDB').after(bar)}bar.hidden=false;return bar}
 const pct=(d,t)=>{$('oDBf').style.width=Math.max(2,Math.round(d/Math.max(1,t)*100))+'%'};
@@ -1129,7 +1133,8 @@ async function psPoll(){if(PSY.run)return;PSY.run=true;let ch=false;try{const t=
   else if(ev.a==='e'&&!S.ent[ev.l]){S.ent[ev.l]=ev.t;c=true}else if(ev.a==='ue'&&S.ent[ev.l]){delete S.ent[ev.l];c=true}
   else if(ev.a==='r'&&(S.rep[ev.k]||0)<ev.n){S.rep[ev.k]=ev.n;c=true}
   if(c){pSet(ev.f,S);ch=true}}}catch(e){}finally{PSY.run=false}if(ch)pintaPrep()}
-setInterval(()=>{if(!document.hidden&&$('rPrep')&&!$('rPrep').hidden)psPoll()},6000);
+setInterval(()=>{if(!document.hidden&&$('rPrep')&&!$('rPrep').hidden)psPoll()},30000);
+setTimeout(async()=>{try{const t=await psTopic();if(!t)return;let bo=30000,tp=0;const ab=()=>{try{const es=new EventSource('https://ntfy.sh/'+t+'/sse');es.onopen=()=>{bo=30000};es.onmessage=()=>{clearTimeout(tp);tp=setTimeout(psPoll,500)};es.onerror=()=>{try{es.close()}catch(e){}setTimeout(ab,bo);bo=Math.min(bo*2,600000)}}catch(e){}};ab()}catch(e){}},2500);
 /* ---------- manifiesto de salida (PDF con las guías escaneadas) ---------- */
 const MANC=new Map();
 function parG(c){return /^BFT/i.test(c)?'Multilogic':/^BH/i.test(c)?'Cargo Expreso':/^FD/i.test(c)?'Forza':'Otra'}
@@ -1325,9 +1330,9 @@ async function envia(movs,out){if(!puede()){alert('Tu usuario solo puede ver el 
  catch(e){txt('No se pudo enviar ('+e.message+'). Quedó guardado: toca "Reenviar" en Inventario.');toast('No se pudo enviar a la computadora: quedó guardado para reenviar',1)}
  pintaPend();return true}
 /* 10/12: COLA SEGURA DE MOVIMIENTOS: lo que no aparece en la hoja MOVIMIENTOS se vuelve a mandar cada hora (la PC no repite IDs). */
-async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const p=PEND.filter(m=>!(m.t==='MINIMO'&&m.ok)&&now-(m.ts||0)>3600e3);if(!p.length)return;p.forEach(m=>{m.ts=now;m.env=1});guardaP();
+async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const p=PEND.filter(m=>!(m.t==='MINIMO'&&m.ok)&&now-(m.ts||0)>(m.ok?3600e3:120e3));if(!p.length)return;p.forEach(m=>{m.ts=now;m.env=1});guardaP();
  await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:p.map(({env,ok,res,ts,...m})=>m)})),'xl_movsync_'+now.toString(36))}catch(e){console.error('autoMov',e)}}
-window.addEventListener('xlcodes',()=>setTimeout(autoMov,20000));setInterval(()=>{if(!document.hidden)autoMov()},600000);
+window.addEventListener('xlcodes',()=>setTimeout(autoMov,20000));setInterval(()=>{if(!document.hidden)autoMov()},60000);window.addEventListener('online',()=>setTimeout(autoMov,3000));
 async function reenvia(){const p=PEND.filter(m=>!m.ok);if(!p.length)return;const out=$('ivPend');PEND=PEND.filter(m=>m.ok);guardaP();await envia(p.map(({env,ok,res,...m})=>m),out.querySelector('.p'))}
 /* ---- hoja (pantalla completa) ---- */
 function hoja(t){const o=el('div','ivHoja');o.style.cssText='position:fixed;inset:0;z-index:45;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch';const w=el('div','wrap');w.style.paddingBottom='120px';
