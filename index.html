@@ -150,7 +150,17 @@ $('all').onclick=async()=>{const her=D.filter(x=>herQ(x.c)&&!x.kc).length;D=D.ma
  catch(e){P[3]={e:'err',x:e.message};pasosD(P);$('msg').textContent='No se pudo registrar: '+e.message}};
 /* 09/12: devoluciones escaneadas que aún no están en el Excel: cuentan ya en el inventario de la app y se registran solas al cerrar el día */
 window.DEVPEND=()=>{const X=window.XLD;if(!X||!X.dev||!X.sal||!D.length)return null;const pe=D.filter(x=>!X.dev.has(x.c));if(!pe.length)return{n:0,u:0,m:{}};const pl=planDevol(pe,X);const m={};let u=0;pl.inv.forEach(([c,p,q])=>{m[p]=(m[p]||0)+q;u+=q});return{n:pe.length,u,m}};
-window.registraDevol=async()=>{const X=window.XLD;if(!X||!X.dev||!D.some(x=>!X.dev.has(x.c)))return'';await $('all').onclick();return $('msg').textContent||''};
+/* 10/12: COLA SEGURA DE DEVOLUCIONES. Se mandan solas a la PC hasta que aparecen en la hoja DEVOLUCIONES (la PC no repite guias ni suma dos veces). */
+window.syncDevol=async force=>{try{const X=window.XLD;if(!X||!X.dev||!X.sal||!D.length||EO||!window.ADPenviar)return 0;
+ let cs={};try{cs=JSON.parse(localStorage.getItem('cierres')||'{}')}catch(e){}const h=new Date();h.setHours(0,0,0,0);const hoy=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');
+ const pe=D.filter(x=>!X.dev.has(x.c)&&((x.t||0)<h.getTime()||cs[hoy])).map(x=>({...x,r:true,kc:x.kc||(herQ(x.c)>0)}));if(!pe.length)return 0;
+ const pl=planDevol(pe,X);if(!pl.filas.length)return 0;const k=pl.filas.map(f=>f[0]).sort().join(',');let st={};try{st=JSON.parse(localStorage.getItem('devSync')||'{}')}catch(e){}
+ const now=Date.now();if(!force&&!((k!==st.k&&now-(st.t||0)>60000)||now-(st.t||0)>3600e3))return pl.filas.length;
+ await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:[]})),'xl_devsync_'+now.toString(36));
+ localStorage.setItem('devSync',JSON.stringify({t:now,k}));return pl.filas.length}catch(e){console.error('syncDevol',e);return 0}};
+window.addEventListener('xlcodes',()=>setTimeout(()=>window.syncDevol(false),25000));setInterval(()=>{if(!document.hidden)window.syncDevol(false)},600000);
+window.registraDevol=async()=>{const n=await window.syncDevol(true);return n?n+' devoluciones enviadas al Excel (se escriben al encender la computadora)':''};
+window.registraDevolViejo=async()=>{const X=window.XLD;if(!X||!X.dev||!D.some(x=>!X.dev.has(x.c)))return'';await $('all').onclick();return $('msg').textContent||''};
 $('copy').onclick=async()=>{const t=$('out').value;if(!t)return;try{await navigator.clipboard.writeText(t);$('msg').textContent='Copiado: pégalo en el chat de Claude'}catch(e){$('out').select();document.execCommand('copy');$('msg').textContent='Copiado'}};
 $('share').onclick=async()=>{const t=$('out').value;if(!t)return;try{await navigator.share({text:t})}catch(e){}};
 let cl=0;$('clear').onclick=()=>{if(Date.now()-cl>4000){cl=Date.now();$('msg').textContent='Toca otra vez para vaciar (hazlo solo después de enviarlo a Claude)';return}D=[];EO='';try{localStorage.removeItem('editOf')}catch(e){}save();$('msg').textContent='Lote vaciado'};
@@ -537,15 +547,25 @@ async function acks(topic,since){try{const a=await fetch('https://ntfy.sh/'+topi
 async function manda(bytes,job,pref,ms,onSent){const t0=Math.floor(Date.now()/1000)-2;const topic=await enviar(bytes,job);if(onSent)onSent();
  const fin=Date.now()+(ms||120000);while(Date.now()<fin){await new Promise(z=>setTimeout(z,8000));for(const m of await acks(topic,t0))if(m===pref||m.startsWith(pref+':'))return m}
  return null}
-window.ADPmanda=manda;
+window.ADPmanda=manda;window.ADPenviar=enviar;
 async function partes(blob,n){const b=new Uint8Array(await blob.arrayBuffer());if(n<=20)return[b];await ldPL();const src=await PDFLib.PDFDocument.load(b);const np=src.getPageCount();const out=[];
  for(let i=0;i<np;i+=20){const d=await PDFLib.PDFDocument.create();const ps=await d.copyPages(src,Array.from({length:Math.min(20,np-i)},(_,k)=>i+k));ps.forEach(p=>d.addPage(p));out.push(await d.save())}return out}
 async function imprimir(){if(!PDF)return;const P0=PDF;rolloImp(P0.guias||[]);const B=$('oPI'),T=$('oPR');B.disabled=true;T.textContent='Enviando a la computadora…';
- try{const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_');const ps=await partes(P0.blob,P0.n);let ok=0;
+ try{const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_')+'_'+Math.random().toString(36).slice(2,6);const ps=await partes(P0.blob,P0.n);let ok=0;
   for(let i=0;i<ps.length;i++){const job=ps.length>1?base+'_p'+String(i+1).padStart(2,'0'):base;T.textContent='Enviando parte '+(i+1)+' de '+ps.length+'…';
-   const a=await manda(ps[i],job,job,60000,()=>{T.textContent='Parte '+(i+1)+' de '+ps.length+' enviada · imprimiendo…'});if(a)ok++}
+   await iqPut({job,bytes:ps[i],t0:Date.now(),sent:Date.now()});const a=await manda(ps[i],job,job,60000,()=>{T.textContent='Parte '+(i+1)+' de '+ps.length+' enviada · imprimiendo…'});if(a){ok++;await iqDel(job)}}setTimeout(colaImp,2000);
   T.textContent=ok===ps.length?'✓ Impreso en la LABEL 4'+(ps.length>1?' ('+ps.length+' partes)':''):'Enviado. Si la computadora está apagada, se imprime al encenderla.'}
  catch(e){T.textContent='No se pudo enviar a imprimir: '+e.message}finally{B.disabled=false;setTimeout(leeRolloPC,8000)}}
+/* 10/12: COLA DE IMPRESION SEGURA. Cada PDF mandado a imprimir se guarda en el telefono hasta que la PC confirma que lo imprimio.
+   Si la PC estaba apagada (ntfy borra los archivos a las 3 h) se vuelve a mandar cada 2,5 h. La PC no imprime dos veces el mismo trabajo. */
+let IQdb=null;function iqDB(){return IQdb||(IQdb=new Promise((res,rej)=>{const r=indexedDB.open('colaImp',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'job'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function iqOp(m,fn){const db=await iqDB();return new Promise((res,rej)=>{const tx=db.transaction('p',m);const q=fn(tx.objectStore('p'));let out;if(q)q.onsuccess=()=>out=q.result;tx.oncomplete=()=>res(out);tx.onerror=()=>rej(tx.error)})}
+const iqPut=x=>iqOp('readwrite',st=>st.put(x)).catch(()=>{});const iqDel=j=>iqOp('readwrite',st=>st.delete(j)).catch(()=>{});const iqAll=()=>iqOp('readonly',st=>st.getAll()).then(r=>r||[]).catch(()=>[]);
+let IQrun=false;async function colaImp(){if(IQrun)return;IQrun=true;try{const L=await iqAll();if(!L.length){pintaIQ(0);return}const code=await codigo(true);if(!code)return;const{topic}=await deriva(code);const now=Date.now();
+ const ak=new Set(await acks(topic,Math.floor(Math.min(...L.map(x=>x.t0))/1000)-5));let n=0;
+ for(const x of L){if(ak.has(x.job)||now-x.t0>3*864e5){await iqDel(x.job);continue}n++;if(now-x.sent>9000e3){try{await enviar(x.bytes,x.job);x.sent=now;await iqPut(x)}catch(e){}}}pintaIQ(n)}catch(e){console.error('colaImp',e)}finally{IQrun=false}}
+function pintaIQ(n){let p=$('oIQ');if(!p){const a=$('oCiP');if(!a)return;p=el('p','p');p.id='oIQ';p.style.cssText='margin:2px 0 0;font-size:11.5px;color:#b45309;font-weight:600';a.after(p)}p.textContent=n?'Impresión: '+n+(n===1?' archivo':' archivos')+' en cola (salen solos cuando la computadora esté encendida)':'';p.hidden=!n}
+setTimeout(colaImp,12000);setInterval(()=>{if(!document.hidden)colaImp()},300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(colaImp,3000)});
 const CK='cierreDia';const hoyS=()=>f2(new Date());
 const sigDia=d=>{const x=new Date(d);x.setDate(x.getDate()+1);if(x.getDay()===0)x.setDate(x.getDate()+1);return x};
 const cierreAct=()=>{const c=LS.get(CK,null);return c&&c.activo&&c.fecha===hoyS()?c:null};
@@ -626,6 +646,8 @@ async function despacha(ids){if(ocupado||!ids.length)return;{const lib=libres();
  if(!confirm((avisoSS?avisoSS+'\n\n':'')+'¿Despachar '+ids.length+(ids.length===1?' orden':' órdenes')+'?\n\nLa computadora despacha en Drop, imprime en la LABEL 4 (ordenadas por producto) y crea el lote. El Excel se registra una sola vez, al tocar Cerrar el día. Puedes cerrar la app.'))return;
  try{await api('/orders?page=1&limit=1')}catch(e){$('oE').textContent=e.message==='auth'?'Tu sesión de Drop venció. Entra de nuevo y vuelve a tocar Despachar.':'';if(e.message==='auth')return;alert('No se pudo conectar con Drop: '+e.message);return}
  const X=window.XLD,nombres={};sel.forEach(o=>(o.productSnapshots||[]).forEach(p=>{const n=p.productName||p.sku||'';nombres[n]=X?X.name(n):n}));
+ {let pcOk=true;try{const{topic}=await deriva(await codigo(true));const a=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since=25m',{cache:'no-store'}).then(r=>r.text());pcOk=a.split('\n').some(l=>l.includes('"event":"message"'))}catch(e){}
+  if(!pcOk){if(!confirm('La computadora no ha dado señal en los últimos 25 minutos (apagada o sin internet).\n\nSe despacha desde este teléfono: deja la app abierta hasta que termine. Las guías quedan en la cola de impresión y salen solas cuando la computadora se encienda.'))return;despachaLocal(ids);return}}
  const J='dp'+fstamp().replace(/[-_]/g,'')+rk();const t0=Math.floor(Date.now()/1000)-2;ocupado=true;pinta();$('oDL').innerHTML='';$('oDB').textContent='Mandando la orden a la computadora…';barra();pct(0,1);
  try{pintaSS()}catch(e){}
  try{await enviar(new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids,nombres})),J);LS.set(JK,{J,t0,tot:ids.length,ids,ts:Date.now()});sigue()}
@@ -1151,7 +1173,7 @@ function consumo(n){const H=window.XLH;if(!H||!H.d)return{d7:0,d30:0,dias:[]};if
 function toast(t,mal){let d=document.getElementById('ivToast');if(!d){d=el('div');d.id='ivToast';d.style.cssText='position:fixed;left:12px;right:12px;bottom:18px;z-index:70;color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.append(d)}d.style.background=mal?'#b91c1c':'#14532d';d.textContent=t;d.hidden=false;clearTimeout(d._t);d._t=setTimeout(()=>d.hidden=true,6000)}
 async function envia(movs,out){if(!puede()){alert('Tu usuario solo puede ver el inventario.');return false}
  const u=quien(),f=new Date().toISOString();movs.forEach(m=>{m.id=m.id||('m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));m.u=u;m.f=f});
- PEND=PEND.concat(movs.map(m=>Object.assign({env:0},m)));guardaP();refresca();pintaPend();
+ PEND=PEND.concat(movs.map(m=>Object.assign({env:0,ts:Date.now()},m)));guardaP();refresca();pintaPend();
  const txt=t=>{if(out&&out.isConnected)out.textContent=t};txt('Enviando a la computadora…');
  if(!window.manda){txt('Guardado en este teléfono. Se manda cuando abras la pestaña Drop.');return true}
  try{const job='xl_mov_'+Date.now().toString(36);const r=await window.manda(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:movs.map(({env,...m})=>m)})),job,'xl:'+job,180000,()=>{movs.forEach(m=>{const p=PEND.find(x=>x.id===m.id);if(p)p.env=1});guardaP();txt('Enviado · esperando a la computadora…')});
@@ -1159,6 +1181,10 @@ async function envia(movs,out){if(!puede()){alert('Tu usuario solo puede ver el 
   else txt('Enviado. Se registra en el Excel cuando la computadora esté encendida (ya cuenta en la app).')}
  catch(e){txt('No se pudo enviar ('+e.message+'). Quedó guardado: toca "Reenviar" en Inventario.');toast('No se pudo enviar a la computadora: quedó guardado para reenviar',1)}
  pintaPend();return true}
+/* 10/12: COLA SEGURA DE MOVIMIENTOS: lo que no aparece en la hoja MOVIMIENTOS se vuelve a mandar cada hora (la PC no repite IDs). */
+async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const p=PEND.filter(m=>!(m.t==='MINIMO'&&m.ok)&&now-(m.ts||0)>3600e3);if(!p.length)return;
+ await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:p.map(({env,ok,res,ts,...m})=>m)})),'xl_movsync_'+now.toString(36));p.forEach(m=>{m.ts=now;m.env=1});guardaP()}catch(e){console.error('autoMov',e)}}
+window.addEventListener('xlcodes',()=>setTimeout(autoMov,20000));setInterval(()=>{if(!document.hidden)autoMov()},600000);
 async function reenvia(){const p=PEND.filter(m=>!m.ok);if(!p.length)return;const out=$('ivPend');PEND=PEND.filter(m=>m.ok);guardaP();await envia(p.map(({env,ok,res,...m})=>m),out.querySelector('.p'))}
 /* ---- hoja (pantalla completa) ---- */
 function hoja(t){const o=el('div','ivHoja');o.style.cssText='position:fixed;inset:0;z-index:45;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch';const w=el('div','wrap');w.style.paddingBottom='120px';
