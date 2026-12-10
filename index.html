@@ -643,11 +643,10 @@ async function despacha(ids){if(ocupado||!ids.length)return;{const lib=libres();
   avisoSS='NO SE DESPACHAN '+ss.fuera.length+(ss.fuera.length===1?' orden':' órdenes')+' por falta de producto:\n'+ss.prods.map(p=>'• '+p.n+': hay '+N(Math.max(0,p.hay))+', piden '+N(p.piden)+' ('+p.ords.length+(p.ords.length===1?' orden':' órdenes')+')').join('\n');LS.set('sinStockUlt',{t:Date.now(),txt:avisoSS,ords:ss.fuera.map(o=>oi(o).orderNumber)});
   if(!sel.length){alert(avisoSS+'\n\nNo queda ninguna orden con producto disponible.');pintaSS();return}}}
  ids=sel.map(o=>o.id);
- if(!confirm((avisoSS?avisoSS+'\n\n':'')+'¿Despachar '+ids.length+(ids.length===1?' orden':' órdenes')+'?\n\nLa computadora despacha en Drop, imprime en la LABEL 4 (ordenadas por producto) y crea el lote. El Excel se registra una sola vez, al tocar Cerrar el día. Puedes cerrar la app.'))return;
+ if(!confirm((avisoSS?avisoSS+'\n\n':'')+'¿Despachar '+ids.length+(ids.length===1?' orden':' órdenes')+'?\n\nSe despachan desde este teléfono: deja la app abierta hasta que termine. Después se crea el lote y las guías se mandan a imprimir a la LABEL 4 (ordenadas por producto). Si la computadora está apagada, se imprimen solas al encenderla.'))return;
  try{await api('/orders?page=1&limit=1')}catch(e){$('oE').textContent=e.message==='auth'?'Tu sesión de Drop venció. Entra de nuevo y vuelve a tocar Despachar.':'';if(e.message==='auth')return;alert('No se pudo conectar con Drop: '+e.message);return}
  const X=window.XLD,nombres={};sel.forEach(o=>(o.productSnapshots||[]).forEach(p=>{const n=p.productName||p.sku||'';nombres[n]=X?X.name(n):n}));
- {let pcOk=true;try{const{topic}=await deriva(await codigo(true));const a=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since=25m',{cache:'no-store'}).then(r=>r.text());pcOk=a.split('\n').some(l=>l.includes('"event":"message"'))}catch(e){}
-  if(!pcOk){if(!confirm('La computadora no ha dado señal en los últimos 25 minutos (apagada o sin internet).\n\nSe despacha desde este teléfono: deja la app abierta hasta que termine. Las guías quedan en la cola de impresión y salen solas cuando la computadora se encienda.'))return;despachaLocal(ids);return}}
+ despachaLocal(ids);return; /* 10/12: el despacho lo hace siempre la app; la PC solo imprime */
  const J='dp'+fstamp().replace(/[-_]/g,'')+rk();const t0=Math.floor(Date.now()/1000)-2;ocupado=true;pinta();$('oDL').innerHTML='';$('oDB').textContent='Mandando la orden a la computadora…';barra();pct(0,1);
  try{pintaSS()}catch(e){}
  try{await enviar(new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids,nombres})),J);LS.set(JK,{J,t0,tot:ids.length,ids,ts:Date.now()});sigue()}
