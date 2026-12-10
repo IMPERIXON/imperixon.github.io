@@ -141,7 +141,7 @@ $('all').onclick=async()=>{const her=D.filter(x=>herQ(x.c)&&!x.kc).length;D=D.ma
  enviar().catch(()=>{});
  if(!pl.filas.length&&!rep.length){guardarHist();resumenDevol(pl,'Nada nuevo que registrar');P[3]={e:'ok',x:'nada nuevo'};P[4]={e:'ok',x:'ya estaban todas'};P[5]={e:'ok',x:'nada que sumar'};P[6]={e:'ok'};pasosD(P);$('msg').textContent='✓ Todas esas guías ya estaban en DEVOLUCIONES';return}
  const job='xl_devol_'+Date.now().toString(36);$('msg').textContent=(rep.length?'Corrigiendo el lote en el Excel (':'Registrando ')+pl.filas.length+' guías'+(rep.length?')…':' en el Excel…');resumenDevol(pl,'Lote de '+pl.filas.length+' guías');
- P[3]={e:'run'};pasosD(P);
+ P[3]={e:'run'};pasosD(P);try{window.actPub&&window.actPub('dv'+Date.now().toString(36),'Devoluciones: '+pl.filas.length+' guías mandadas a registrar en el Excel','ok')}catch(e){}
  try{const a=await window.ADPmanda(new TextEncoder().encode(JSON.stringify({tipo:'devol',filas:pl.filas,inv:pl.inv,reemplazar:rep})),job,'xl:'+job,240000,()=>{P[3]={e:'ok',x:pl.filas.length+' guías'+(rep.length?' (corrección)':'')};P[4]={e:'run'};P[5]={e:'run'};pasosD(P)});
   guardarHist();P[6]={e:'ok'};
   if(a){const r=a.split(':').slice(2).join(':');const bad=/ERROR/.test(r);const[p1,p2]=r.split(' | INVENTARIO: ');P[4]={e:bad?'err':'ok',x:p1};P[5]=bad?{e:'err'}:{e:p2&&/SIN FILA/.test(p2)?'warn':'ok',x:p2?p2.split(', ').join('\n'):'nada que sumar'};$('msg').textContent=(bad?'Excel: ':'✓ Listo · Excel: ')+r;if(!bad)pl.filas.forEach(f=>X.dev.add(f[0]))}
@@ -403,10 +403,10 @@ $('oRc').onclick=()=>{if(!confirm('¿Cambiaste el rollo? Empieza en 500 y se des
 function ajusta(n){const r=rolloGet();r.base=r.tam-n-r.G.length;rolloSet(r);PCR={u:r.tam-n,tam:r.tam,t:Date.now()};LS.set('rolloPC',PCR);pintaRollo();rolloPC(r.tam-n,r.tam)}
 $('oRa').onclick=()=>{const r=rolloGet();const v=prompt('¿Cuántas etiquetas quedan en el rollo?',String(tamR(r)-usadas(r)));if(v==null)return;const n=parseInt(v,10);if(isNaN(n)||n<0||n>r.tam){alert('Número no válido');return}ajusta(n)};
 /* ---------- lotes ---------- */
-async function crearLote(ords){const os=ords.filter(o=>sh(o).labelUrl);if(!os.length)return null;const it=new Map();
+async function crearLote(ords){const os=ords.filter(o=>sh(o).labelUrl);if(!os.length)return null;const AL='lo'+rk();window.actPub(AL,'Creando lote con '+os.length+' guías','run');const it=new Map();
  for(const o of os)for(const p of(o.productSnapshots||[])){const q=p.quantity||1;const k=(p.productId||'')+'|'+(p.productVariantId||'')+'|'+q;let x=it.get(k);if(!x){x={productId:p.productId,productVariantId:p.productVariantId||null,unitsPerOrder:q,totalUnits:0,orderIds:[]};it.set(k,x)}if(!x.orderIds.includes(o.id)){x.orderIds.push(o.id);x.totalUnits=x.unitsPerOrder*x.orderIds.length}}
  const items=[...it.values()];const body={orderIds:os.map(o=>o.id),orderLabels:os.map(o=>({orderId:o.id,labelUrl:sh(o).labelUrl})),items,totalUnits:items.reduce((s,x)=>s+x.totalUnits,0)};
- try{const r=await api('/batches',{method:'POST',body});return r.data||r}catch(e){if(e.message!=='auth')alert('No se pudo crear el lote en Drop: '+e.message);return null}}
+ try{const r=await api('/batches',{method:'POST',body});const x=r.data||r;window.actPub(AL,'Lote creado'+(x&&x.batchNumber?': '+x.batchNumber:'')+' · '+os.length+' guías','ok');return x}catch(e){window.actPub(AL,'No se pudo crear el lote: '+e.message,'err');if(e.message!=='auth')alert('No se pudo crear el lote en Drop: '+e.message);return null}}
 const bajar=f=>{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 async function manifiesto(b){const r=await api('/batches/'+b.id+'/manifest',{raw:true});return new File([await r.blob()],'manifiesto_'+(b.batchNumber||b.id)+'.pdf',{type:'application/pdf'})}
 const txtLote=b=>(b.batchNumber||'Lote')+' · '+N(b.totalOrders)+' guías · '+N(b.totalUnits)+' unidades';
@@ -563,12 +563,12 @@ async function manda(bytes,job,pref,ms,onSent){const t0=Math.floor(Date.now()/10
 window.ADPmanda=manda;window.ADPenviar=enviar;
 async function partes(blob,n){const b=new Uint8Array(await blob.arrayBuffer());if(n<=20)return[b];await ldPL();const src=await PDFLib.PDFDocument.load(b);const np=src.getPageCount();const out=[];
  for(let i=0;i<np;i+=20){const d=await PDFLib.PDFDocument.create();const ps=await d.copyPages(src,Array.from({length:Math.min(20,np-i)},(_,k)=>i+k));ps.forEach(p=>d.addPage(p));out.push(await d.save())}return out}
-async function imprimir(){if(!PDF)return;const P0=PDF;rolloImp(P0.guias||[]);const B=$('oPI'),T=$('oPR');B.disabled=true;T.textContent='Enviando a la computadora…';
+async function imprimir(){if(!PDF)return;const P0=PDF;const AI='im'+rk();window.actPub(AI,'Mandando a imprimir '+(P0.n||'')+' guías ('+P0.nombre+')','run',0);rolloImp(P0.guias||[]);const B=$('oPI'),T=$('oPR');B.disabled=true;T.textContent='Enviando a la computadora…';
  try{const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_')+'_'+Math.random().toString(36).slice(2,6);const ps=await partes(P0.blob,P0.n);let ok=0;
   for(let i=0;i<ps.length;i++){const job=ps.length>1?base+'_p'+String(i+1).padStart(2,'0'):base;T.textContent='Enviando parte '+(i+1)+' de '+ps.length+'…';
    await iqPut({job,bytes:ps[i],t0:Date.now(),sent:Date.now()});const a=await manda(ps[i],job,job,60000,()=>{T.textContent='Parte '+(i+1)+' de '+ps.length+' enviada · imprimiendo…'});if(a){ok++;await iqDel(job)}}setTimeout(colaImp,2000);
-  T.textContent=ok===ps.length?'✓ Impreso en la LABEL 4'+(ps.length>1?' ('+ps.length+' partes)':''):'Enviado. Si la computadora está apagada, se imprime al encenderla.'}
- catch(e){T.textContent='No se pudo enviar a imprimir: '+e.message}finally{B.disabled=false;setTimeout(leeRolloPC,8000)}}
+  window.actPub(AI,(ok===ps.length?'Impresas en la LABEL 4: ':'Mandadas a imprimir (se imprimen al encender la PC): ')+(P0.n||'')+' guías','ok');T.textContent=ok===ps.length?'✓ Impreso en la LABEL 4'+(ps.length>1?' ('+ps.length+' partes)':''):'Enviado. Si la computadora está apagada, se imprime al encenderla.'}
+ catch(e){window.actPub(AI,'No se pudo mandar a imprimir: '+e.message,'err');T.textContent='No se pudo enviar a imprimir: '+e.message}finally{B.disabled=false;setTimeout(leeRolloPC,8000)}}
 /* 10/12: COLA DE IMPRESION SEGURA. Cada PDF mandado a imprimir se guarda en el telefono hasta que la PC confirma que lo imprimio.
    Si la PC estaba apagada (ntfy borra los archivos a las 3 h) se vuelve a mandar cada 2,5 h. La PC no imprime dos veces el mismo trabajo. */
 let IQdb=null;function iqDB(){return IQdb||(IQdb=new Promise((res,rej)=>{const r=indexedDB.open('colaImp',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'job'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
@@ -593,7 +593,7 @@ function pintaCierre(){let b=$('oCiB'),p=$('oCiP');if(!b){b=el('button','sm');b.
   else if(!confirm('¿Reabrir el día '+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+'? Lo que ya pasó al Excel se queda; lo que despaches se registra al volver a cerrar.'))return;
   const c={fecha:hoyS(),t:Date.now(),activo:on};LS.set(CK,c);{const cs=LS.get('cierres',{});if(on)cs[c.fecha]=c.t;else delete cs[c.fecha];LS.set('cierres',cs)}pintaCierre();try{window.rondaR&&window.rondaR()}catch(e){}
   try{window.dispatchEvent(new Event('desact'))}catch(e){}
-  enviar(new TextEncoder().encode(JSON.stringify(Object.assign({tipo:'cierre'},c))),'cierre_'+Date.now()).catch(()=>{});
+  enviar(new TextEncoder().encode(JSON.stringify(Object.assign({tipo:'cierre'},c))),'cierre_'+Date.now()).catch(()=>{});window.actPub('ci'+rk(),(on?'Cerró el día ':'Reabrió el día ')+new Date().toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'}),'ok');
   if(on){try{if(window.registraDevol)window.registraDevol().catch(()=>{})}catch(e){}setTimeout(()=>syncXL(true),1500);alert('Día cerrado.\n\nEl Excel se actualiza solo cuando la computadora esté encendida. Mientras tanto la app ya descuenta todo del inventario.')}}}
 /* 10/12: COLA SEGURA AL EXCEL. La app compara lo despachado en Drop con lo que ya está en SALIDA y manda lo que falte de los días
    cerrados (o días pasados). Se repite sola (al abrir, al cargar Drop/Excel y cada 10 min) hasta que aparece en el Excel: si la PC
@@ -648,6 +648,34 @@ async function revisaNuevos(){const a=nuevos();let C=$('iN');if(!C){C=el('div','
  $('iC').before(bx,out)}
 /* ---------- despacho: lo hace la PC; la app manda la orden y muestra el progreso ---------- */
 const JK='dpJob';const rk=()=>Math.random().toString(36).slice(2,6);
+/* 10/12: UN SOLO DESPACHO A LA VEZ Y VISIBLE EN TODOS LOS APARATOS. El aparato que despacha avisa 'dpi:J:total:hora:quien' en el canal de la PC;
+   los demas lo escuchan en vivo (SSE) y abren la misma pantalla de avance. Mientras haya uno en curso no se deja mandar otro. */
+const quienSoy=()=>{const u=(window.uNom&&window.uNom())||'';const ua=navigator.userAgent;const d=/iPad|Tablet|SM-T|Tab\b/i.test(ua)?'tablet':/Android|iPhone|Mobile/i.test(ua)?'teléfono':'computadora';return(u&&u!=='Administrador'?u+' · ':'')+d};
+async function okPub(txt){try{const{topic}=await deriva(await codigo(true));if(topic)await fetch('https://ntfy.sh/'+topic+'-ok',{method:'PUT',body:txt})}catch(e){}}
+async function dpActivo(){try{const{topic}=await deriva(await codigo(true));if(!topic)return null;const txt=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since=40m',{cache:'no-store'}).then(r=>r.text());const J={};
+ for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;const t=m.time||0,x=m.message||'';let mm;
+  if((mm=x.match(/^dpi:([^:]+):(\d+):(\d+):(.*)$/))){const j=J[mm[1]]||(J[mm[1]]={});j.tot=+mm[2];j.t0=+mm[3];try{j.quien=decodeURIComponent(mm[4])}catch(e){j.quien=''}j.ult=Math.max(j.ult||0,t)}
+  else if((mm=x.match(/^dp:([^:]+):fin:/))){(J[mm[1]]||(J[mm[1]]={})).fin=1}
+  else if((mm=x.match(/^dp[rpe]?:([^:]+):/))){const j=J[mm[1]]||(J[mm[1]]={});j.ult=Math.max(j.ult||0,t);const q=x.match(/^dp:[^:]+:(\d+)\/(\d+)/);if(q){j.tot=j.tot||+q[2];if(!j.t0)j.t0=t}}}
+ const ahora=Date.now()/1000;const act=Object.entries(J).filter(([k,v])=>!v.fin&&v.ult&&ahora-v.ult<720).sort((a,b)=>(b[1].t0||0)-(a[1].t0||0));return act.length?Object.assign({J:act[0][0]},act[0][1]):null}catch(e){return null}}
+function verAjeno(ac){if(!ac||ocupado||LS.get(JK,null))return;LS.set(JK,{J:ac.J,t0:(ac.t0||Math.floor(Date.now()/1000))-5,tot:ac.tot||0,ids:[],ts:Date.now(),ajeno:1,quien:ac.quien||''});try{subtab('P')}catch(e){}sigue()}
+/* 10/12: ACTIVIDAD COMPARTIDA. Cada proceso (imprimir, lote, cierre, devoluciones, inventario, cancelar) avisa 'act:{...}' y los DEMAS aparatos lo muestran abajo con su avance. */
+const DEVID=(()=>{let d=LS.get('devId','');if(!d){d=Math.random().toString(36).slice(2,8);LS.set('devId',d)}return d})();const ACT=new Map();
+window.actPub=(i,t,e,p)=>{okPub('act:'+JSON.stringify({i,d:DEVID,q:quienSoy(),t:String(t).slice(0,140),e:e||'run',p:p==null?null:Math.round(p),h:Date.now()}))};
+function actRecibe(a){if(!a||!a.i||a.d===DEVID)return;const prev=ACT.get(a.i);ACT.set(a.i,Object.assign({},prev||{},a,{v:Date.now()}));pintaAct();if(a.e!=='run'){setTimeout(()=>{try{carga()}catch(e){}},2500);setTimeout(pintaAct,95000)}}
+function pintaAct(){let c=$('actBox');if(!c){c=el('div');c.id='actBox';c.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:60;display:flex;flex-direction:column;gap:6px;pointer-events:none';document.body.append(c)}
+ const now=Date.now();for(const[k,a]of ACT)if((a.e==='run'&&now-a.v>600000)||(a.e!=='run'&&now-a.v>90000))ACT.delete(k);c.innerHTML='';
+ for(const a of ACT.values()){const r=el('div');r.style.cssText='pointer-events:auto;background:#111827;color:#fff;border-radius:10px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.25);border-left:5px solid '+(a.e==='err'?'#ef4444':a.e==='ok'?'#22c55e':'#3b82f6');
+  r.append(el('div',null,(a.e==='run'?'⏳ ':a.e==='ok'?'✓ ':'✕ ')+a.t),el('div',null,''));r.lastChild.style.cssText='opacity:.7;font-size:11px';r.lastChild.textContent=(a.q||'otro aparato')+' · '+hh(a.h||a.v);
+  if(a.e==='run'&&a.p!=null){const tr=el('div');tr.style.cssText='height:5px;background:#374151;border-radius:3px;margin-top:5px;overflow:hidden';const f=el('div');f.style.cssText='height:100%;background:#3b82f6;width:'+Math.max(3,Math.min(100,a.p))+'%';tr.append(f);r.append(tr)}
+  r.onclick=()=>{ACT.delete(a.i);pintaAct()};c.append(r)}}
+async function actInicial(){try{const{topic}=await deriva(await codigo(true));if(!topic)return;const txt=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since=10m',{cache:'no-store'}).then(r=>r.text());
+ for(const l of txt.split('\n')){if(!l.trim())continue;try{const m=JSON.parse(l);if(m.event==='message'&&/^act:/.test(m.message||'')){const a=JSON.parse(m.message.slice(4));if(a.d!==DEVID){ACT.set(a.i,Object.assign({},ACT.get(a.i)||{},a,{v:(m.time||0)*1000}))}}}catch(e){}}pintaAct()}catch(e){}}
+setTimeout(actInicial,6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(actInicial,2000)});
+async function vigilaDp(){if(ocupado||LS.get(JK,null)||!tok())return;const ac=await dpActivo();if(ac)verAjeno(ac)}
+(async()=>{try{const code=await codigo(true);if(!code)return;const{topic}=await deriva(code);if(!topic)return;let tv=null;
+ const abre=()=>{try{const es=new EventSource('https://ntfy.sh/'+topic+'-ok/sse');es.onmessage=e=>{try{const m=JSON.parse(e.data).message||'';if(/^act:/.test(m)){actRecibe(JSON.parse(m.slice(4)));return}if(/^dpi?:/.test(m)){clearTimeout(tv);tv=setTimeout(vigilaDp,1500)}}catch(x){}};es.onerror=()=>{try{es.close()}catch(x){}setTimeout(abre,20000)}}catch(e){}};
+ abre();setTimeout(vigilaDp,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(vigilaDp,1500)})}catch(e){}})();
 function barra(){let bar=$('oDBb');if(!bar){bar=el('div','track');bar.id='oDBb';bar.style.height='10px';const f=el('div','fill');f.id='oDBf';bar.append(f);$('oDB').after(bar)}bar.hidden=false;return bar}
 const pct=(d,t)=>{$('oDBf').style.width=Math.max(2,Math.round(d/Math.max(1,t)*100))+'%'};
 async function despacha(ids){if(ocupado||!ids.length)return;{const lib=libres();if(lib<=0){alert('No quedan etiquetas en el rollo (se guarda 1 de reserva). Cuando cambies el rollo toca "Cambié de rollo".');return}if(ids.length>lib){const q=ids.length-lib;if(!confirm('Solo hay etiquetas para '+lib+(lib===1?' guía':' guías')+' (se guarda 1 de reserva).\nSe despachan las '+lib+' más antiguas y '+q+' quedan pendientes.'))return;ids=ids.slice(0,lib)}}
@@ -660,11 +688,12 @@ async function despacha(ids){if(ocupado||!ids.length)return;{const lib=libres();
  try{await api('/orders?page=1&limit=1')}catch(e){$('oE').textContent=e.message==='auth'?'Tu sesión de Drop venció. Entra de nuevo y vuelve a tocar Despachar.':'';if(e.message==='auth')return;alert('No se pudo conectar con Drop: '+e.message);return}
  const X=window.XLD,nombres={};sel.forEach(o=>(o.productSnapshots||[]).forEach(p=>{const n=p.productName||p.sku||'';nombres[n]=X?X.name(n):n}));
  {let pcOk=true;try{const{topic}=await deriva(await codigo(true));const a=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since=25m',{cache:'no-store'}).then(r=>r.text());pcOk=a.split('\n').some(l=>l.includes('"event":"message"'))}catch(e){}
-  if(!pcOk){if(!confirm('La computadora no ha dado señal en los últimos 25 minutos (apagada o sin internet).\n\nSe despacha desde este teléfono: deja la app abierta hasta que termine. Las guías quedan en la cola de impresión y salen solas cuando la computadora se encienda.'))return;despachaLocal(ids);return}}
- const J='dp'+fstamp().replace(/[-_]/g,'')+rk();const t0=Math.floor(Date.now()/1000)-2;ocupado=true;pinta();$('oDL').innerHTML='';$('oDB').textContent='Mandando la orden a la computadora…';barra();pct(0,1);
+  if(!pcOk){if(!confirm('La computadora no ha dado señal en los últimos 25 minutos (apagada o sin internet).\n\nSe despacha desde este teléfono: deja la app abierta hasta que termine. Las guías quedan en la cola de impresión y salen solas cuando la computadora se encienda.'))return;{const Jl='dp'+fstamp().replace(/[-_]/g,'')+rk();await okPub('dpi:'+Jl+':'+ids.length+':'+Math.floor(Date.now()/1000)+':'+encodeURIComponent(quienSoy()));despachaLocal(ids,Jl)}return}}
+ {const ac=await dpActivo();if(ac){if(!confirm('Ya hay un despacho en curso: '+(ac.tot||'')+' órdenes, iniciado a las '+hh((ac.t0||0)*1000)+(ac.quien?' desde '+ac.quien:'')+'.\n\nEspera a que termine (se ve en la pantalla de avance).\n\n¿Mandar otro de todas formas? Hazlo SOLO si el anterior se trabó.')){verAjeno(ac);return}}}
+ const J='dp'+fstamp().replace(/[-_]/g,'')+rk();const t0=Math.floor(Date.now()/1000)-2;ocupado=true;pinta();$('oDL').innerHTML='';await okPub('dpi:'+J+':'+ids.length+':'+Math.floor(Date.now()/1000)+':'+encodeURIComponent(quienSoy()));$('oDB').textContent='Mandando la orden a la computadora…';barra();pct(0,1);
  try{pintaSS()}catch(e){}
  try{await enviar(new TextEncoder().encode(JSON.stringify({tipo:'despachar',job:J,token:tok(),ids,nombres})),J);LS.set(JK,{J,t0,tot:ids.length,ids,ts:Date.now()});sigue()}
- catch(e){$('oDB').textContent='No se pudo avisar a la computadora ('+e.message+'). Despacho desde el teléfono…';despachaLocal(ids)}}
+ catch(e){$('oDB').textContent='No se pudo avisar a la computadora ('+e.message+'). Despacho desde el teléfono…';despachaLocal(ids,J)}}
 /* 10/12: no despachar ordenes con productos sin existencia (inventario de la app: Excel + despachado sin cerrar + movimientos) */
 function sinStock(sel){try{const X=window.XLD;if(!window.INVF||!X)return{err:'el Excel todavía no se ha leído'};const pv=window.PENDXL&&window.PENDXL();if(!pv)return{err:'Drop todavía está cargando'};
  const K=n=>String(X.name(n)).toLowerCase().trim();const st=ex=>{let r=window.INVF(Object.assign({},ex));try{if(window.INVAJ)r=window.INVAJ(r)}catch(e){}const m={};r.forEach(x=>m[String(x[0]).trim()]=x[1]);return m};
@@ -682,6 +711,7 @@ function pintaPasos(P){if(P.r&&!PASOS.includes(PASOR))PASOS.splice(2,0,PASOR);if
 async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.ts>36e5*4){LS.set(JK,null);return}
  ocupado=true;botones();const B=$('oDB');barra();const{topic}=await deriva(await codigo(true));if(!topic){LS.set(JK,null);ocupado=false;return}
  const J=st.J;const P=[{e:'ok'},{e:'run',x:'esperando a la computadora'},{},{},{},{}];let ini=false,fin=null,fail=[],imp=false,xl='',err='',tFin=0,pdf=false;pintaPasos(P);
+ {let q=$('oDQ');if(!q){q=el('p','p');q.id='oDQ';q.style.cssText='margin:6px 0 0;font-weight:700';$('oDB').before(q)}q.hidden=false;q.textContent='Despacho'+(st.tot?' de '+st.tot+' órdenes':'')+' · iniciado a las '+hh(st.t0*1000)+(st.quien?' desde '+st.quien:(st.ajeno?'':' desde este aparato'));try{$('oDQ').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}}
  while(true){for(const m of await acks(topic,st.t0)){
    if(m.startsWith('dp:'+J+':fin:')){const p=m.split(':');fin={n:+p[3],f:+p[4],lote:p[5],marc:+p[6]};ini=true}
    else if(m.startsWith('dp:'+J+':')){ini=true;const p=m.split(':');const[d,t]=p[2].split('/').map(Number);if(!fin){pct(d,t);P[1]={e:d===t?'ok':'run',x:d+' de '+t+(+p[4]?' · ✗ '+p[4]:'')};if(d===t&&!P[2].e)P[2]={e:'run'}}}
@@ -691,7 +721,8 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
    else if(m.startsWith('dpp:'+J+':')){pdf=true;const p=m.split(':');P[2]={e:'ok',x:p[2]+' guías'+(+p[3]?' · '+p[3]+' con cantidad':'')}}
    else if(m.startsWith('dpe:'+J+':')){err=m.slice(('dpe:'+J+':').length);if(!/falta Python/.test(err)){ini=true;P[2]={e:'err',x:err.slice(0,60)}}}
    else if(m===J)imp=true;else if(m.startsWith('xl:xl_'+J+':'))xl=m.split(':').slice(2).join(':')}
-  if(!ini&&(/falta Python/.test(err)||Date.now()/1000-st.t0>90)){LS.set(JK,null);B.textContent='La computadora no responde. Despacho desde el teléfono (no cierres la app)…';if($('oDK'))$('oDK').hidden=true;return despachaLocal(st.ids)}
+  if(st.ajeno&&!fin&&Date.now()/1000-st.t0>1800){LS.set(JK,null);ocupado=false;B.textContent='';if($('oDK'))$('oDK').hidden=true;if($('oDQ'))$('oDQ').hidden=true;return}
+  if(!st.ajeno&&!ini&&(/falta Python/.test(err)||Date.now()/1000-st.t0>90)){LS.set(JK,null);B.textContent='La computadora no responde. Despacho desde el teléfono (no cierres la app)…';if($('oDK'))$('oDK').hidden=true;return despachaLocal(st.ids,st.J)}
   if(fin){if(!tFin)tFin=Date.now();pct(1,1);if(fin.f&&P[1].e==='ok')P[1].x=(P[1].x||'')+'';if(!pdf&&P[2].e!=='err')P[2]={e:fin.n?'ok':'warn',x:fin.n+' guías'};P[5]=fin.lote?{e:'ok',x:fin.lote}:{e:fin.n?'err':'warn',x:fin.n?'no se pudo crear':'sin guías'}}
   if(pdf||fin)P[3]=imp?{e:'ok',x:'impresas'}:(P[2].e==='err'?{e:'err',x:'no hay PDF'}:{e:'run'});
   if(fin)P[4]={e:'ok',x:'pendiente para el cierre del día'};
@@ -706,10 +737,10 @@ async function sigue(){const st=LS.get(JK,null);if(!st)return;if(Date.now()-st.t
  await carga();leeRolloPC();if(fin.lote)muestraLote(fin.lote)}
 async function muestraLote(num){try{const r=await api('/batches?page=1&limit=10');const b=((r.data&&r.data.data)||[]).find(x=>x.batchNumber===num);if(b){$('oDL').append(tarjetaLote(b,true));$('oDL').scrollIntoView({behavior:'smooth',block:'center'})}}catch(e){}}
 function arreglo(o){const a=o.address||{};const b={};const st=a.street||'',rp=a.referencePoint||'';if(st.length>200)b.customerAddress=st.slice(0,200);if(rp.length>200)b.customerReferencePoint=rp.slice(0,200);return b}
-async function despachaLocal(ids){ocupado=true;pinta();const B=$('oDB');const pedido=new Set(ids);barra();
+async function despachaLocal(ids,J){ocupado=true;pinta();const B=$('oDB');const pedido=new Set(ids);barra();
  try{let wl=null;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
   const tot=ids.length;let ok=0,hechos=0,auth=false;const fail=[];const t0=Date.now();
-  const p2=()=>{pct(hechos,tot);const seg=hechos?((Date.now()-t0)/hechos)*(tot-hechos)/1000:(tot-hechos)*1.8;B.textContent='Despachando desde el teléfono… '+hechos+' de '+tot+' · ✓ '+ok+(fail.length?' · ✗ '+fail.length:'')+(hechos<tot?' · faltan ~'+(seg>=60?Math.ceil(seg/60)+' min':Math.ceil(seg)+' s'):'')};
+  const p2=()=>{if(J&&hechos%8===0)okPub('dp:'+J+':'+hechos+'/'+tot+':'+ok+':'+fail.length);pct(hechos,tot);const seg=hechos?((Date.now()-t0)/hechos)*(tot-hechos)/1000:(tot-hechos)*1.8;B.textContent='Despachando desde el teléfono… '+hechos+' de '+tot+' · ✓ '+ok+(fail.length?' · ✗ '+fail.length:'')+(hechos<tot?' · faltan ~'+(seg>=60?Math.ceil(seg/60)+' min':Math.ceil(seg)+' s'):'')};
   p2();let k=0;const uno=async()=>{while(k<ids.length&&!auth){const id=ids[k++];try{await api('/vendor-order/complete/'+id,{method:'POST',body:{}});ok++}catch(e){if(e.message==='auth'){auth=true;break}fail.push([id,e.message])}hechos++;p2()}};
   await Promise.all([uno(),uno()]);
   if(fail.length&&!auth){B.textContent='Corrigiendo '+fail.length+' con error y reintentando…';const f2=[];for(const[id,m0]of fail){let body={};try{const j=await api('/orders/'+id);let od=j.data||j;if(od&&od.orders)od=Array.isArray(od.orders)?od.orders[0]:Object.values(od.orders)[0];body=arreglo(od||{});if(Object.keys(body).length)await api('/orders/'+id,{method:'PATCH',body});await api('/vendor-order/complete/'+id,{method:'POST',body:{}});ok++}catch(e){f2.push([id,m0+(Object.keys(body).length?' | se corrigió la dirección y volvió a fallar: ':' | reintento: ')+e.message])}}fail.length=0;fail.push(...f2);p2()}
@@ -717,7 +748,7 @@ async function despachaLocal(ids){ocupado=true;pinta();const B=$('oDB');const pe
   if(fail.length)$('oDL').append(el('div','p','No se despacharon: '+fail.slice(0,20).map(([i,m])=>{const o=PEN.find(x=>x.id===i);return(o?'#'+oi(o).orderNumber:i)+' → '+m}).join(' · ')))}
  catch(e){if(e.message!=='auth')B.textContent='No se pudo despachar: '+e.message}
  finally{ocupado=false;SEL.clear();await carga();const hechas=ordena(DES.filter(o=>pedido.has(o.id)&&sh(o).labelUrl));
-  if(hechas.length){B.textContent='✓ '+hechas.length+' despachadas · imprimiendo…';const x=await crearLote(hechas);if(x&&x.id)$('oDL').append(tarjetaLote(x,true));if(await pdfDe(hechas,'Despacho '+hh(Date.now())))await imprimir();B.textContent='✓ Listo · '+hechas.length+' guías'+(x&&x.batchNumber?' · '+x.batchNumber:'')}}}
+  if(hechas.length){B.textContent='✓ '+hechas.length+' despachadas · imprimiendo…';const x=await crearLote(hechas);if(x&&x.id)$('oDL').append(tarjetaLote(x,true));if(await pdfDe(hechas,'Despacho '+hh(Date.now())))await imprimir();B.textContent='✓ Listo · '+hechas.length+' guías'+(x&&x.batchNumber?' · '+x.batchNumber:'');if(J)okPub('dp:'+J+':fin:'+hechas.length+':0:'+((x&&x.batchNumber)||'')+':0')}else if(J)okPub('dp:'+J+':fin:0:0::0')}}
 /* ---------- login ---------- */
 $('oB').onclick=async()=>{const em=$('oU').value.trim(),pw=$('oW').value;if(!em||!pw){$('oE').textContent='Escribe correo y contraseña';return}
  $('oB').disabled=true;$('oE').textContent='Entrando…';
@@ -752,7 +783,7 @@ function esCx(o){return String(oi(o).status)==='cancelled'||cxDrop(o)||LS.get('c
 function desDia(F,rc){return DES.filter(o=>{const d=oi(o).dispatchedAt;return d&&f2(new Date(d))===F&&recol(o)===rc&&!esCx(o)})}
 async function cancelaOrden(o){const g=guia(o);if(!confirm('¿Cancelar la orden #'+oi(o).orderNumber+(g?' (guía '+g+')':'')+'?\n'+prods(o)+'\n\nSe cancela en Drop y no se puede deshacer.'+(g?' Saca esa guía de la caja: ya no debe salir.':'')))return;
  msg('Cancelando la orden #'+oi(o).orderNumber+'…');
- try{await api('/orders/'+o.id+'/cancel',{method:'PATCH',body:{}});const cx=LS.get('canceladasApp',[]);cx.push({id:o.id,g,n:oi(o).orderNumber,t:Date.now()});LS.set('canceladasApp',cx.slice(-300));
+ try{await api('/orders/'+o.id+'/cancel',{method:'PATCH',body:{}});const cx=LS.get('canceladasApp',[]);cx.push({id:o.id,g,n:oi(o).orderNumber,t:Date.now()});LS.set('canceladasApp',cx.slice(-300));window.actPub('cx'+rk(),'Canceló la orden #'+oi(o).orderNumber+(g?' (guía '+g+')':''),'ok');
   const ya=g&&enXL(o);msg('Orden #'+oi(o).orderNumber+' cancelada en Drop.'+(ya?' Ya estaba en el Excel: ajústala en Drop › Canceladas.':''));if(ya)alert('Orden cancelada. Esa guía ya estaba en el Excel: en Drop › Canceladas toca "Quitar del Excel y regresar al inventario".');SEL.delete(o.id);await carga()}
  catch(e){if(e.message==='auth')return;if(g){if(confirm('Drop no permite cancelar la orden #'+oi(o).orderNumber+' porque ya tiene guía.\n\n¿Cancelarla solo en la app? No saldrá en la caja (al escanearla avisa), no se registra en el Excel y no descuenta del inventario.')){cxApp(o);msg('Orden #'+oi(o).orderNumber+' cancelada en la app (guía '+g+').');await carga()}else msg('')}else{msg('No se pudo cancelar: '+e.message);alert('Drop no dejó cancelar la orden #'+oi(o).orderNumber+'.\nMotivo: '+e.message)}}}
 function cxInfo(id){return LS.get('canceladasApp',[]).find(x=>x.id===id&&x.app)||null}
@@ -886,7 +917,7 @@ async function lidsCarga(){const a=new Date(hoy0()-8*864e5),z=new Date(Date.now(
  for(let i=0;i<nv.length;i+=3)await Promise.all(nv.slice(i,i+3).map(async b=>{for(let t=0;t<3;t++){try{const d=(await api('/batches/'+b.id)).data||{};const st=new Set([...(d.orderIds||[]),...(d.orders||[]).map(o=>o.id)]);if(!st.size&&(b.totalOrders||0)>0)throw new Error('vacío');LIDS.set(b.id,st);return}catch(e){await new Promise(z=>setTimeout(z,900))}}falla++}));
  if(nv.length){const keep=new Set(bs.map(b=>b.id));const o={};LIDS.forEach((v,k)=>{if(keep.has(k))o[k]=[...v]});LS.set('lidsC',o)}
  if(falla)return null;const en=new Set();LIDS.forEach(x=>x.forEach(i=>en.add(i)));return en}
-window.lidsCarga=lidsCarga;
+window.lidsCarga=lidsCarga;window.ADPx={crearLote:o=>crearLote(o),pdfDe:(o,t)=>pdfDe(o,t),imprimir:()=>imprimir(),ordena:o=>ordena(o),DES:()=>DES};
 async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length||SIrun)return;if(ocupado||LS.get(JK,null))return;SIrun=true;
  try{const en=await lidsCarga();if(!en)return;const lim=Date.now()-15*60000;
   const fx=ordena(DES.filter(o=>guia(o)&&sh(o).labelUrl&&!recol(o)&&!esCx(o)&&!en.has(o.id)&&new Date(oi(o).dispatchedAt||0).getTime()<lim));
@@ -1190,7 +1221,7 @@ function consumo(n){const H=window.XLH;if(!H||!H.d)return{d7:0,d30:0,dias:[]};if
 function toast(t,mal){let d=document.getElementById('ivToast');if(!d){d=el('div');d.id='ivToast';d.style.cssText='position:fixed;left:12px;right:12px;bottom:18px;z-index:70;color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.append(d)}d.style.background=mal?'#b91c1c':'#14532d';d.textContent=t;d.hidden=false;clearTimeout(d._t);d._t=setTimeout(()=>d.hidden=true,6000)}
 async function envia(movs,out){if(!puede()){alert('Tu usuario solo puede ver el inventario.');return false}
  const u=quien(),f=new Date().toISOString();movs.forEach(m=>{m.id=m.id||('m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));m.u=u;m.f=f});
- PEND=PEND.concat(movs.map(m=>Object.assign({env:0,ts:Date.now()},m)));guardaP();refresca();pintaPend();
+ PEND=PEND.concat(movs.map(m=>Object.assign({env:0,ts:Date.now()},m)));try{window.actPub&&window.actPub('mv'+Date.now().toString(36),'Inventario: '+movs.map(m=>(m.t==='ENTRADA'?'entrada ':m.t==='AJUSTE'?'ajuste ':m.t==='MINIMO'?'mínimo ':'salida ')+m.p+' '+(m.q!=null?m.q:m.min!=null?m.min:'')).join(', ').slice(0,120),'ok')}catch(e){}guardaP();refresca();pintaPend();
  const txt=t=>{if(out&&out.isConnected)out.textContent=t};txt('Enviando a la computadora…');
  if(!window.manda){txt('Guardado en este teléfono. Se manda cuando abras la pestaña Drop.');return true}
  try{const job='xl_mov_'+Date.now().toString(36);const r=await window.manda(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:movs.map(({env,...m})=>m)})),job,'xl:'+job,180000,()=>{movs.forEach(m=>{const p=PEND.find(x=>x.id===m.id);if(p)p.env=1});guardaP();txt('Enviado · esperando a la computadora…')});
