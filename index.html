@@ -1479,12 +1479,12 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    Cada dispositivo publica una copia cifrada (AES-GCM, clave derivada del código de impresora) en ntfy
    (tema <canal>-sync). Los demás la reciben, la mezclan por fecha de cada dato y la guardan.
    La computadora guarda la última copia y la vuelve a publicar cada 2 h para que nunca se pierda. */
-(()=>{const SK={gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'v',editOf:'v',hist:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
+(()=>{const SK={gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'l',editOf:'v',hist:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
  const RECARGA=new Set(['devol','hist','editOf','rolloPC']);
  const hs=s=>{s=s==null?'∅':String(s);let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h.toString(36)+':'+s.length};
  const vacio=r=>r==null||r===''||r==='[]'||r==='{}'||r==='null'||r==='""';
  const gi=k=>{try{return localStorage.getItem(k)}catch(e){return null}};const si=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
- const idOf=(tp,x)=>tp==='s'?String(x):String(x&&x.id!=null?x.id:JSON.stringify(x));
+ const idOf=(tp,x)=>tp==='s'?String(x):String(x&&x.id!=null?x.id:(x&&x.c!=null?'c:'+x.c:JSON.stringify(x)));
  let M;try{M=JSON.parse(gi('_nube')||'null')}catch(e){M=null}if(!M||!M.v)M={v:{},l:{},dv:Math.random().toString(36).slice(2,9)};const guardaM=()=>si('_nube',JSON.stringify(M));
  const arr=k=>{try{const a=JSON.parse(gi(k)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
  // detecta cambios locales
