@@ -1497,7 +1497,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    for(const[id,m]of Object.entries(L)){if(m.del){if(m.t>lim)o[id]={t:m.t,del:1};continue}if(by.has(id))o[id]={t:m.t,x:by.get(id)}}s.l[k]=o}
   return s}
  function mezcla(s){const cam=new Set();
-  for(const[k,r]of Object.entries(s.v||{})){if(SK[k]!=='v')continue;const m=M.v[k]||{t:0,h:hs(gi(k))};const loc=gi(k);
+  for(const[k,r]of Object.entries(s.v||{})){if(SK[k]==='l'&&r&&r.r){try{const xs=JSON.parse(r.r);if(Array.isArray(xs)){const L=M.l[k]||(M.l[k]={});let a=arr(k);let ch=false;for(const x of xs){const id=idOf('l',x);if(L[id]&&L[id].del)continue;if(!a.some(z=>idOf('l',z)===id)){a.push(x);L[id]={t:r.t||Date.now(),h:hs(JSON.stringify(x))};ch=true}}if(ch){si(k,JSON.stringify(a));cam.add(k)}}}catch(e){}}if(SK[k]!=='v')continue;const m=M.v[k]||{t:0,h:hs(gi(k))};const loc=gi(k);
    const gana=r.t>m.t||(r.t===m.t&&r.r!==loc&&(vacio(loc)&&!vacio(r.r)||(!vacio(r.r)&&!vacio(loc)&&String(r.r)>String(loc))));
    if(gana){si(k,r.r);M.v[k]={t:r.t,h:hs(r.r)};cam.add(k)}}
   for(const[k,o]of Object.entries(s.l||{})){const tp=SK[k];if(tp!=='l'&&tp!=='s')continue;const L=M.l[k]||(M.l[k]={});let a=arr(k);let ch=false;
