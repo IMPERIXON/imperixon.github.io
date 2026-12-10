@@ -561,14 +561,23 @@ async function manda(bytes,job,pref,ms,onSent){const t0=Math.floor(Date.now()/10
  const fin=Date.now()+(ms||120000);while(Date.now()<fin){await new Promise(z=>setTimeout(z,8000));for(const m of await acks(topic,t0))if(m===pref||m.startsWith(pref+':'))return m}
  return null}
 window.ADPmanda=manda;window.ADPenviar=enviar;
-async function partes(blob,n){const b=new Uint8Array(await blob.arrayBuffer());if(n<=20)return[b];await ldPL();const src=await PDFLib.PDFDocument.load(b);const np=src.getPageCount();const out=[];
- for(let i=0;i<np;i+=20){const d=await PDFLib.PDFDocument.create();const ps=await d.copyPages(src,Array.from({length:Math.min(20,np-i)},(_,k)=>i+k));ps.forEach(p=>d.addPage(p));out.push(await d.save())}return out}
-async function imprimir(){if(!PDF)return;const P0=PDF;const AI='im'+rk();window.actPub(AI,'Mandando a imprimir '+(P0.n||'')+' guías ('+P0.nombre+')','run',0);rolloImp(P0.guias||[]);const B=$('oPI'),T=$('oPR');B.disabled=true;T.textContent='Enviando a la computadora…';
- try{const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_')+'_'+Math.random().toString(36).slice(2,6);const ps=await partes(P0.blob,P0.n);let ok=0;
-  for(let i=0;i<ps.length;i++){const job=ps.length>1?base+'_p'+String(i+1).padStart(2,'0'):base;T.textContent='Enviando parte '+(i+1)+' de '+ps.length+'…';
-   await iqPut({job,bytes:ps[i],t0:Date.now(),sent:Date.now()});const a=await manda(ps[i],job,job,60000,()=>{T.textContent='Parte '+(i+1)+' de '+ps.length+' enviada · imprimiendo…'});if(a){ok++;await iqDel(job)}}setTimeout(colaImp,2000);
-  window.actPub(AI,(ok===ps.length?'Impresas en la LABEL 4: ':'Mandadas a imprimir (se imprimen al encender la PC): ')+(P0.n||'')+' guías','ok');T.textContent=ok===ps.length?'✓ Impreso en la LABEL 4'+(ps.length>1?' ('+ps.length+' partes)':''):'Enviado. Si la computadora está apagada, se imprime al encenderla.'}
- catch(e){window.actPub(AI,'No se pudo mandar a imprimir: '+e.message,'err');T.textContent='No se pudo enviar a imprimir: '+e.message}finally{B.disabled=false;setTimeout(leeRolloPC,8000)}}
+async function partes(blob,n){const b=new Uint8Array(await blob.arrayBuffer());const LIM=1900000;if(b.length<=LIM)return[b];await ldPL();const src=await PDFLib.PDFDocument.load(b);const np=src.getPageCount();let per=Math.max(1,Math.floor(np*LIM*0.85/b.length));
+ for(;;){const out=[];let grande=false;for(let i=0;i<np;i+=per){const d=await PDFLib.PDFDocument.create();const ps=await d.copyPages(src,Array.from({length:Math.min(per,np-i)},(_,k)=>i+k));ps.forEach(p=>d.addPage(p));const u=await d.save();if(u.length>LIM&&per>1){grande=true;break}out.push(u)}if(!grande)return out;per=Math.max(1,Math.floor(per*0.7))}}
+async function imprimir(){if(!PDF)return;const P0=PDF;const AI='im'+rk();const n=P0.n||'';const X=[];const ttl='Imprimiendo '+n+' guías en la LABEL 4';
+ const paso=(txt,e,p)=>{X.push(hh(Date.now())+' · '+txt);try{window.actPub(AI,ttl,e||'run',p,X)}catch(x){}};
+ paso('Preparando el envío ('+P0.nombre+')','run',5);rolloImp(P0.guias||[]);const B=$('oPI'),T=$('oPR');B.disabled=true;T.textContent='Enviando a la computadora…';
+ try{const base=P0.nombre.replace(/\.pdf$/,'').replace(/[^A-Za-z0-9_\-]/g,'_')+'_'+Math.random().toString(36).slice(2,6);const ps=await partes(P0.blob,P0.n);const N2=ps.length;
+  const jobs=ps.map((_,i)=>N2>1?base+'_p'+String(i+1).padStart(2,'0')+'de'+String(N2).padStart(2,'0'):base);const t0=Math.floor(Date.now()/1000)-5;
+  for(let i=0;i<N2;i++){const job=jobs[i];await iqPut({job,bytes:ps[i],t0:Date.now(),sent:Date.now()});let ok=false,err=null;
+   for(let r=0;r<4&&!ok;r++){try{await enviar(ps[i],job);ok=true}catch(e){err=e;if(r<3){T.textContent='Reintentando el envío…';await new Promise(z=>setTimeout(z,5000*(r+1)))}}}
+   if(!ok){for(const jj of jobs)await iqDel(jj);throw err}}
+  paso('Enviado a la computadora'+(N2>1?' ('+N2+' archivos por el tamaño; se imprimen seguidos)':''),'run',40);T.textContent='Enviado · esperando que la computadora imprima…';
+  const{topic}=await deriva(await codigo(true));const fin=Date.now()+150000;const hechos=new Set();
+  while(Date.now()<fin&&hechos.size<N2){await new Promise(z=>setTimeout(z,9000));for(const m of await acks(topic,t0))if(jobs.includes(m)&&!hechos.has(m)){hechos.add(m);await iqDel(m)}if(hechos.size&&hechos.size<N2)paso('Imprimiendo… '+hechos.size+' de '+N2+' archivos','run',40+60*hechos.size/N2)}
+  setTimeout(colaImp,2000);
+  if(hechos.size===N2){paso('Impresas '+n+' guías ✓','ok',100);T.textContent='✓ Impreso en la LABEL 4 ('+n+' guías)'}
+  else{paso('La computadora todavía no confirma: quedó en cola y se imprime en cuanto lo reciba','ok');T.textContent='Enviado. La computadora todavía no confirma: quedó en cola y se imprime en cuanto lo reciba.'}}
+ catch(e){paso('No se pudo mandar a imprimir: '+e.message,'err');T.textContent='No se pudo enviar a imprimir: '+e.message}finally{B.disabled=false;setTimeout(leeRolloPC,8000)}}
 /* 10/12: COLA DE IMPRESION SEGURA. Cada PDF mandado a imprimir se guarda en el telefono hasta que la PC confirma que lo imprimio.
    Si la PC estaba apagada (ntfy borra los archivos a las 3 h) se vuelve a mandar cada 2,5 h. La PC no imprime dos veces el mismo trabajo. */
 let IQdb=null;function iqDB(){return IQdb||(IQdb=new Promise((res,rej)=>{const r=indexedDB.open('colaImp',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'job'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
@@ -661,20 +670,26 @@ async function dpActivo(){try{const{topic}=await deriva(await codigo(true));if(!
 function verAjeno(ac){if(!ac||ocupado||LS.get(JK,null))return;LS.set(JK,{J:ac.J,t0:(ac.t0||Math.floor(Date.now()/1000))-5,tot:ac.tot||0,ids:[],ts:Date.now(),ajeno:1,quien:ac.quien||''});try{subtab('P')}catch(e){}sigue()}
 /* 10/12: ACTIVIDAD COMPARTIDA. Cada proceso (imprimir, lote, cierre, devoluciones, inventario, cancelar) avisa 'act:{...}' y los DEMAS aparatos lo muestran abajo con su avance. */
 const DEVID=(()=>{let d=LS.get('devId','');if(!d){d=Math.random().toString(36).slice(2,8);LS.set('devId',d)}return d})();const ACT=new Map();
-window.actPub=(i,t,e,p)=>{okPub('act:'+JSON.stringify({i,d:DEVID,q:quienSoy(),t:String(t).slice(0,140),e:e||'run',p:p==null?null:Math.round(p),h:Date.now()}))};
-function actRecibe(a){if(!a||!a.i||a.d===DEVID)return;const prev=ACT.get(a.i);ACT.set(a.i,Object.assign({},prev||{},a,{v:Date.now()}));pintaAct();if(a.e!=='run'){setTimeout(()=>{try{carga()}catch(e){}},2500);setTimeout(pintaAct,95000)}}
-function pintaAct(){let c=$('actBox');if(!c){c=el('div');c.id='actBox';c.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:60;display:flex;flex-direction:column;gap:6px;pointer-events:none';document.body.append(c)}
- const now=Date.now();for(const[k,a]of ACT)if((a.e==='run'&&now-a.v>600000)||(a.e!=='run'&&now-a.v>90000))ACT.delete(k);c.innerHTML='';
- for(const a of ACT.values()){const r=el('div');r.style.cssText='pointer-events:auto;background:#111827;color:#fff;border-radius:10px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.25);border-left:5px solid '+(a.e==='err'?'#ef4444':a.e==='ok'?'#22c55e':'#3b82f6');
-  r.append(el('div',null,(a.e==='run'?'⏳ ':a.e==='ok'?'✓ ':'✕ ')+a.t),el('div',null,''));r.lastChild.style.cssText='opacity:.7;font-size:11px';r.lastChild.textContent=(a.q||'otro aparato')+' · '+hh(a.h||a.v);
-  if(a.e==='run'&&a.p!=null){const tr=el('div');tr.style.cssText='height:5px;background:#374151;border-radius:3px;margin-top:5px;overflow:hidden';const f=el('div');f.style.cssText='height:100%;background:#3b82f6;width:'+Math.max(3,Math.min(100,a.p))+'%';tr.append(f);r.append(tr)}
-  r.onclick=()=>{ACT.delete(a.i);pintaAct()};c.append(r)}}
+window.actPub=(i,t,e,p,x)=>{okPub('act:'+JSON.stringify({i,d:DEVID,q:quienSoy(),t:String(t).slice(0,140),e:e||'run',p:p==null?null:Math.round(p),x:x?x.slice(-8).map(z=>String(z).slice(0,120)):null,h:Date.now()}))};const ACTUI=new Map();
+function actRecibe(a){if(!a||!a.i||a.d===DEVID)return;const prev=ACT.get(a.i);ACT.set(a.i,Object.assign({},prev||{},a,{v:Date.now()}));pintaAct();if(a.e!=='run'){setTimeout(()=>{try{carga()}catch(e){}},2500)}}setInterval(()=>{if(ACT.size)pintaAct()},60000);
+function pintaAct(){let c=$('actBox');if(!c){c=el('div');c.id='actBox';c.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:60;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-height:60vh;overflow:auto';document.body.append(c)}
+ const now=Date.now();for(const[k,a]of ACT)if((a.e==='run'&&now-a.v>900000)||(a.e!=='run'&&now-a.v>1800000))ACT.delete(k);c.innerHTML='';
+ for(const a of ACT.values()){const ui=ACTUI.get(a.i)||{};const min=!!ui.min;const col=a.e==='err'?'#ef4444':a.e==='ok'?'#22c55e':'#3b82f6';
+  const r=el('div');r.style.cssText='pointer-events:auto;background:#111827;color:#fff;border-radius:10px;padding:'+(min?'6px 10px':'9px 11px')+';font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.25);border-left:5px solid '+col;
+  const hd=el('div');hd.style.cssText='display:flex;align-items:center;gap:8px;cursor:pointer';const tt=el('div',null,(a.e==='run'?'⏳ ':a.e==='ok'?'✓ ':'✕ ')+a.t+(min&&a.e==='run'&&a.p!=null?' · '+a.p+'%':''));tt.style.cssText='flex:1;font-weight:600';
+  const bm=el('span',null,min?'▴ ver':'▾ minimizar');bm.style.cssText='font-size:11px;opacity:.75;white-space:nowrap';hd.append(tt,bm);
+  if(a.e!=='run'){const bx=el('span',null,'✕');bx.style.cssText='font-size:13px;opacity:.75;padding:0 2px';bx.onclick=ev=>{ev.stopPropagation();ACT.delete(a.i);pintaAct()};hd.append(bx)}
+  hd.onclick=()=>{ACTUI.set(a.i,{min:!min});pintaAct()};r.append(hd);
+  if(!min){const sub=el('div',null,(a.q||'otro aparato')+' · '+hh(a.h||a.v));sub.style.cssText='opacity:.7;font-size:11px;margin-top:2px';r.append(sub);
+   if(a.p!=null){const tr=el('div');tr.style.cssText='height:6px;background:#374151;border-radius:3px;margin-top:6px;overflow:hidden';const f=el('div');f.style.cssText='height:100%;background:'+col+';width:'+Math.max(3,Math.min(100,a.e==='ok'?100:a.p))+'%';tr.append(f);r.append(tr)}
+   if(a.x&&a.x.length){const L=el('div');L.style.cssText='margin-top:6px;font-size:11.5px;line-height:1.45;opacity:.92';a.x.forEach(z=>L.append(el('div',null,z)));r.append(L)}}
+  c.append(r)}}
 async function actInicial(){try{const{topic}=await deriva(await codigo(true));if(!topic)return;const txt=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since=10m',{cache:'no-store'}).then(r=>r.text());
  for(const l of txt.split('\n')){if(!l.trim())continue;try{const m=JSON.parse(l);if(m.event==='message'&&/^act:/.test(m.message||'')){const a=JSON.parse(m.message.slice(4));if(a.d!==DEVID){ACT.set(a.i,Object.assign({},ACT.get(a.i)||{},a,{v:(m.time||0)*1000}))}}}catch(e){}}pintaAct()}catch(e){}}
 setTimeout(actInicial,6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(actInicial,2000)});
 async function vigilaDp(){if(ocupado||LS.get(JK,null)||!tok())return;const ac=await dpActivo();if(ac)verAjeno(ac)}
 (async()=>{try{const code=await codigo(true);if(!code)return;const{topic}=await deriva(code);if(!topic)return;let tv=null;
- const abre=()=>{try{const es=new EventSource('https://ntfy.sh/'+topic+'-ok/sse');es.onmessage=e=>{try{const m=JSON.parse(e.data).message||'';if(/^act:/.test(m)){actRecibe(JSON.parse(m.slice(4)));return}if(/^dpi?:/.test(m)){clearTimeout(tv);tv=setTimeout(vigilaDp,1500)}}catch(x){}};es.onerror=()=>{try{es.close()}catch(x){}setTimeout(abre,20000)}}catch(e){}};
+ let boA=30000;const abre=()=>{try{const es=new EventSource('https://ntfy.sh/'+topic+'-ok/sse');es.onopen=()=>{boA=30000};es.onmessage=e=>{try{const m=JSON.parse(e.data).message||'';if(/^act:/.test(m)){actRecibe(JSON.parse(m.slice(4)));return}if(/^dpi?:/.test(m)){clearTimeout(tv);tv=setTimeout(vigilaDp,1500)}}catch(x){}};es.onerror=()=>{try{es.close()}catch(x){}setTimeout(abre,boA);boA=Math.min(boA*2,600000)}}catch(e){}};
  abre();setTimeout(vigilaDp,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(vigilaDp,1500)})}catch(e){}})();
 function barra(){let bar=$('oDBb');if(!bar){bar=el('div','track');bar.id='oDBb';bar.style.height='10px';const f=el('div','fill');f.id='oDBf';bar.append(f);$('oDB').after(bar)}bar.hidden=false;return bar}
 const pct=(d,t)=>{$('oDBf').style.width=Math.max(2,Math.round(d/Math.max(1,t)*100))+'%'};
@@ -1480,8 +1495,8 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
   setInterval(()=>{if(escanea())programa()},1500);
   // 09/12: los cambios de otros dispositivos llegan al instante (ntfy en vivo) y se aplican sin recargar
   let tR=0;const pide=()=>{clearTimeout(tR);tR=setTimeout(()=>recibe(),300)};
-  const vivo=()=>{if(!TOP)return;try{const es=new EventSource('https://ntfy.sh/'+TOP+'/sse');es.onmessage=pide;es.onerror=()=>{try{es.close()}catch(e){}setTimeout(vivo,15000)}}catch(e){}};vivo();
-  setInterval(()=>{if(!document.hidden)recibe()},30000);
+  let boV=30000;const vivo=()=>{if(!TOP)return;try{const es=new EventSource('https://ntfy.sh/'+TOP+'/sse');es.onopen=()=>{boV=30000};es.onmessage=pide;es.onerror=()=>{try{es.close()}catch(e){}setTimeout(vivo,boV);boV=Math.min(boV*2,600000)}}catch(e){}};vivo();
+  setInterval(()=>{if(!document.hidden)recibe()},180000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)recibe()})}
  window.NUBE={publica,recibe,escanea,copia};
  setTimeout(inicio,300)})();
