@@ -452,8 +452,21 @@ async function pintaFaltanWA(){let W=$('oWA');if(!W){W=el('div','dv pen');W.id='
   W.append(el('div','c',f.length+(f.length===1?' lote falta mandar a WhatsApp':' lotes faltan mandar a WhatsApp')));f.forEach(b=>{const r2=el('div','b');r2.append(el('span',null,(b.batchNumber||'Lote')+' · '+fd2(diaLote(b))+' '+hh(b.createdAt)+' · '+N(b.totalOrders)+' guías'),botonCompartir(b,false,()=>pintaFaltanWA(),LS.get('docLote','g')));const mk=el('button','sm','Ya lo mandé');mk.onclick=()=>{waMark(b.id,true);pintaFaltanWA();cargaLotes()};r2.append(mk);W.append(r2)})}catch(e){W.hidden=true}}
 async function cargaLotes(){const C=$('oLL'),F=$('oLF');if(!F.value)F.value=f2(new Date());if(!tok()){C.innerHTML='';C.append(el('div','p','Entra a Drop (pestaña Drop) para ver los lotes.'));return}C.innerHTML='';C.append(el('div','p','Cargando lotes…'));pintaFaltanWA();
  try{const ls=await lotesDe(F.value);C.innerHTML='';
-  if(F.value===f2(new Date())&&DES.length){const det=await Promise.all(ls.map(b=>api('/batches/'+b.id).then(x=>x.data).catch(()=>null)));const L=new Set(det.filter(Boolean).flatMap(d=>d.orderIds||[]));const sin=despHoy().filter(o=>!L.has(o.id)&&sh(o).labelUrl&&diaLote({createdAt:oi(o).dispatchedAt})===F.value);
-   if(sin.length){const d=el('div','dv pen');d.append(el('div','c',N(sin.length)+(sin.length===1?' guía sin lote':' guías sin lote')));const b=el('button','sm','Crear lote con estas '+sin.length);b.onclick=async()=>{b.disabled=true;b.textContent='Creando…';const x=await crearLote(sin);if(x)cargaLotes();else{b.disabled=false;b.textContent='Crear lote con estas '+sin.length}};const bb=el('div','b');bb.append(b);d.append(bb);C.append(d)}}
+  if(DES.length){const box=el('div');C.append(box);
+   if(LS.get(JK,null)||ocupado)box.append(el('div','p','Hay un despacho en curso: las guías sin lote se revisan cuando termine.'));
+   else if(!window._viejas){box.append(el('div','p','Revisando guías sin lote…'));setTimeout(()=>{if($('oLF')&&$('oLF').value===F.value)cargaLotes()},25000)}
+   else{const en=await lidsCarga().catch(()=>null);
+    if(!en)box.append(el('div','p','No se pudo revisar si hay guías sin lote (Drop no respondió). Vuelve a abrir Ronda en un momento.'));
+    else{const sin=ordena(DES.filter(o=>guia(o)&&sh(o).labelUrl&&!esCx(o)&&!recol(o)&&!en.has(o.id)&&oi(o).dispatchedAt&&diaLote({createdAt:oi(o).dispatchedAt})===F.value&&Date.now()-new Date(oi(o).dispatchedAt).getTime()>10*60000));
+     if(sin.length){const d=el('div','dv mal');const u=sin.reduce((s,o)=>s+und(o),0);
+      d.append(el('div','c',N(sin.length)+(sin.length===1?' guía sin lote':' guías sin lote')+' · '+N(u)+' u'),el('div','p','Están despachadas en Drop pero no salieron en ninguna impresión ni están en ningún lote. El inventario de la app ya las descuenta y pasan solas al Excel al cerrar el día.'));
+      const L2=el('div');L2.hidden=true;sin.forEach(o=>{const rr=el('div','bar'),t=el('div','t');t.append(el('span',null,guia(o)),el('b',null,hh(oi(o).dispatchedAt)));rr.append(t,el('div','p',prods(o)));L2.append(rr)});
+      const bb=el('div','b');const p=el('button','pri','Imprimir y crear lote ('+sin.length+')');const s2=el('button','sm','Solo crear lote (ya las imprimí)');const v=el('button','sm','Ver guías');v.onclick=()=>{L2.hidden=!L2.hidden;v.textContent=L2.hidden?'Ver guías':'Ocultar'};
+      const hecho=x=>{if(x&&x.id)LIDS.set(x.id,new Set(sin.map(o=>o.id)));cargaLotes();try{sinImprimir()}catch(e){}};
+      p.onclick=async()=>{if(!confirm('¿Imprimir '+sin.length+' guías en la LABEL 4 y crear un lote con ellas?\n\nSi la computadora está apagada, se imprimen solas al encenderla.'))return;p.disabled=s2.disabled=true;p.textContent='Preparando PDF…';
+       try{const ok=await pdfDe(sin,'Guías sin lote');if(ok)await imprimir();p.textContent='Creando lote…';const x=await crearLote(sin);alert((ok?'✓ Mandadas a imprimir':'No se pudo armar el PDF')+'\n'+(x?'✓ Lote '+(x.batchNumber||'creado'):'No se pudo crear el lote'));hecho(x)}catch(e){p.disabled=s2.disabled=false;p.textContent='Imprimir y crear lote ('+sin.length+')';alert('No se pudo: '+e.message)}};
+      s2.onclick=async()=>{if(!confirm('¿Crear un lote con estas '+sin.length+' guías SIN imprimirlas? (úsalo solo si ya están impresas)'))return;p.disabled=s2.disabled=true;s2.textContent='Creando…';const x=await crearLote(sin);if(!x){p.disabled=s2.disabled=false;s2.textContent='Solo crear lote (ya las imprimí)';alert('No se pudo crear el lote')}else hecho(x)};
+      bb.append(p,s2,v);d.append(bb,L2);box.append(d)}}}}
   const tg=ls.reduce((s,b)=>s+(b.totalOrders||0),0),tu=ls.reduce((s,b)=>s+(b.totalUnits||0),0);if(ls.length)C.append(el('p','p',ls.length+(ls.length===1?' lote':' lotes')+' · '+N(tg)+' guías · '+N(tu)+' unidades'));
   ls.forEach(b=>C.append(tarjetaLote(b)));if(!ls.length)C.append(el('div','p','No hay lotes ese día'))}
  catch(e){C.innerHTML='';C.append(el('div','p',e.message==='auth'?'La sesión de Drop venció: entra otra vez en la pestaña Drop.':'No se pudieron cargar los lotes: '+e.message))}}
@@ -867,11 +880,15 @@ try{pinta()}catch(e){}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setInterval(chk,600000)})();
 /* ---------- guías despachadas que no se imprimieron (no están en ningún lote) ---------- */
 const LIDS=new Map(Object.entries(LS.get('lidsC',{})).map(([k,v])=>[k,new Set(v)]));let SIok=0,SIrun=false;
+/* 10/12: ordenes que estan en algun lote (ultimos 8 dias). Reintenta cada lote 3 veces; si alguno no se pudo leer devuelve null (asi no se cuentan guias de mas). */
+async function lidsCarga(){const a=new Date(hoy0()-8*864e5),z=new Date(Date.now()+864e5);const r=await api('/batches?page=1&limit=100&dateFrom='+encodeURIComponent(a.toISOString())+'&dateTo='+encodeURIComponent(z.toISOString()));const bs=(r.data&&r.data.data)||[];
+ const nv=bs.filter(b=>!LIDS.has(b.id));let falla=0;
+ for(let i=0;i<nv.length;i+=3)await Promise.all(nv.slice(i,i+3).map(async b=>{for(let t=0;t<3;t++){try{const d=(await api('/batches/'+b.id)).data||{};const st=new Set([...(d.orderIds||[]),...(d.orders||[]).map(o=>o.id)]);if(!st.size&&(b.totalOrders||0)>0)throw new Error('vacío');LIDS.set(b.id,st);return}catch(e){await new Promise(z=>setTimeout(z,900))}}falla++}));
+ if(nv.length){const keep=new Set(bs.map(b=>b.id));const o={};LIDS.forEach((v,k)=>{if(keep.has(k))o[k]=[...v]});LS.set('lidsC',o)}
+ if(falla)return null;const en=new Set();LIDS.forEach(x=>x.forEach(i=>en.add(i)));return en}
+window.lidsCarga=lidsCarga;
 async function sinImprimir(){const C=$('oSI');if(!C||!tok()||!DES.length||SIrun)return;if(ocupado||LS.get(JK,null))return;SIrun=true;
- try{const a=new Date(hoy0()-8*864e5),z=new Date(Date.now()+864e5);const r=await api('/batches?page=1&limit=100&dateFrom='+encodeURIComponent(a.toISOString())+'&dateTo='+encodeURIComponent(z.toISOString()));const bs=(r.data&&r.data.data)||[];
-  const nv=bs.filter(b=>!LIDS.has(b.id));for(let i=0;i<nv.length;i+=4)await Promise.all(nv.slice(i,i+4).map(b=>api('/batches/'+b.id).then(x=>{const d=x.data||{};LIDS.set(b.id,new Set([...(d.orderIds||[]),...(d.orders||[]).map(o=>o.id)]))}).catch(()=>{})));
-  if(nv.length){const keep=new Set(bs.map(b=>b.id));const o={};LIDS.forEach((v,k)=>{if(keep.has(k))o[k]=[...v]});LS.set('lidsC',o)}
-  const en=new Set();LIDS.forEach(s=>s.forEach(i=>en.add(i)));const lim=Date.now()-15*60000;
+ try{const en=await lidsCarga();if(!en)return;const lim=Date.now()-15*60000;
   const fx=ordena(DES.filter(o=>guia(o)&&sh(o).labelUrl&&!recol(o)&&!esCx(o)&&!en.has(o.id)&&new Date(oi(o).dispatchedAt||0).getTime()<lim));
   C.innerHTML='';if(!fx.length)return;const d=el('div','dv mal');d.style.marginTop='8px';
   d.append(el('div','c',N(fx.length)+(fx.length===1?' guía despachada no se imprimió':' guías despachadas no se imprimieron')),el('div','p','Están despachadas en Drop pero no salieron en ninguna impresión (no están en ningún lote).'));
