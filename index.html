@@ -1520,7 +1520,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    Cada dispositivo publica una copia cifrada (AES-GCM, clave derivada del código de impresora) en ntfy
    (tema <canal>-sync). Los demás la reciben, la mezclan por fecha de cada dato y la guardan.
    La computadora guarda la última copia y la vuelve a publicar cada 2 h para que nunca se pierda. */
-(()=>{const SK={gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'l',editOf:'v',hist:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
+(()=>{const SK={ghTok:'v',gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'l',editOf:'v',hist:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
  const RECARGA=new Set(['devol','hist','editOf','rolloPC']);
  const hs=s=>{s=s==null?'∅':String(s);let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h.toString(36)+':'+s.length};
  const vacio=r=>r==null||r===''||r==='[]'||r==='{}'||r==='null'||r==='""';
@@ -1538,11 +1538,11 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    M['ini_'+k]=1}
   if(c){if(!M.sucio)M.desde=Date.now();M.sucio=(M.sucio||0)+1;guardaM()}return c}
  function copia(){const s={dv:M.dv,t:Date.now(),v:{},l:{}};
-  for(const[k,tp]of Object.entries(SK)){if(tp==='v'){const m=M.v[k];if(m)s.v[k]={t:m.t,r:gi(k)};continue}
+  for(const[k,tp]of Object.entries(SK)){if(tp==='v'){if(k==='ghTok'&&gi('perfilU'))continue;const m=M.v[k];if(m)s.v[k]={t:m.t,r:gi(k)};continue}
    const L=M.l[k]||{};const by=new Map(arr(k).map(x=>[idOf(tp,x),x]));const o={};const lim=Date.now()-30*864e5;
    for(const[id,m]of Object.entries(L)){if(m.del){if(m.t>lim)o[id]={t:m.t,del:1};continue}if(by.has(id))o[id]={t:m.t,x:by.get(id)}}s.l[k]=o}
   return s}
- function mezcla(s){const cam=new Set();
+ function mezcla(s){const cam=new Set();const inv=!!gi('perfilU');if(inv&&s.v)delete s.v.ghTok;
   for(const[k,r]of Object.entries(s.v||{})){if(SK[k]==='l'&&r&&r.r){try{const xs=JSON.parse(r.r);if(Array.isArray(xs)){const L=M.l[k]||(M.l[k]={});let a=arr(k);let ch=false;for(const x of xs){const id=idOf('l',x);if(L[id]&&L[id].del)continue;if(!a.some(z=>idOf('l',z)===id)){a.push(x);L[id]={t:r.t||Date.now(),h:hs(JSON.stringify(x))};ch=true}}if(ch){si(k,JSON.stringify(a));cam.add(k)}}}catch(e){}}if(SK[k]!=='v')continue;const m=M.v[k]||{t:0,h:hs(gi(k))};const loc=gi(k);
    const gana=r.t>m.t||(r.t===m.t&&r.r!==loc&&(vacio(loc)&&!vacio(r.r)||(!vacio(r.r)&&!vacio(loc)&&String(r.r)>String(loc))));
    if(gana){si(k,r.r);M.v[k]={t:r.t,h:hs(r.r)};cam.add(k)}}
