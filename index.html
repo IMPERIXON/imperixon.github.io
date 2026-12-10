@@ -253,7 +253,7 @@ let D=null;
 function salidas(){const H=D.h;let pd={};try{pd=(window.PENDSAL&&window.PENDSAL())||{}}catch(e){pd={}}
  const MD={};Object.entries(H.d).forEach(([k,v])=>{const pr={};v[3].forEach(([i,q])=>{const n=H.P[i];pr[n]=(pr[n]||0)+q});MD[k]={g:v[0],u:v[1],pq:Object.fromEntries(Object.entries(v[2]).map(([a,b])=>[a,[b[0],b[1]]])),pr,pn:0}});
  Object.entries(pd).forEach(([k,v])=>{MD[k]={g:v.g,u:v.u,pq:v.pq,pr:v.pr,pn:v.pn||0,dr:1}});
- const ks=Object.keys(MD).sort();const S=$('sD');const sel=S.value;S.innerHTML='';ks.slice().reverse().forEach(k=>{const o=el('option',null,fd(k)+' · '+N(MD[k].g)+' guías'+(MD[k].pn?' ('+N(MD[k].pn)+' sin cerrar)':''));o.value=k;S.append(o)});if(sel&&MD[sel])S.value=sel;S.onchange=salidas;
+ const ks=Object.keys(MD).sort();const S=$('sD');const sel=S.value;S.innerHTML='';ks.slice().reverse().forEach(k=>{const o=el('option',null,fd(k)+' · '+N(MD[k].g)+' guías'+(MD[k].pn?' ('+N(MD[k].pn)+' sin cerrar)':''));o.value=k;S.append(o)});if(S.dataset.u&&Date.now()-(+S.dataset.u)<600000&&sel&&MD[sel])S.value=sel;else if(ks.length)S.value=ks[ks.length-1];S.onchange=()=>{S.dataset.u=Date.now();salidas()};
  const x=MD[S.value||ks[ks.length-1]];if(!x)return;$('sG').textContent=N(x.g);$('sU').textContent=N(x.u);const prs=Object.entries(x.pr);$('sP').textContent=prs.length;
  const Q=$('sQ');Q.innerHTML='';const pq=Object.entries(x.pq).sort((a,b)=>b[1][0]-a[1][0]);const qq=el('div','sxq');const PCOL={'Forza':'#2563eb','Cargo Expreso':'#dc2626','Multilogic':'#16a34a'};pq.forEach(([n,v])=>{const c=el('div');c.style.setProperty('--pc',PCOL[n]||'#6b7280');const g=el('div','pg',N(v[0]));g.append(el('small',null,v[0]===1?'guía':'guías'));c.append(el('div','pn',n),g,el('div','pu',N(v[1])+(v[1]===1?' unidad':' unidades')));qq.append(c)});Q.append(qq);Q.append(el('div','sxn',(x.dr?'Datos de Drop':'Datos del Excel')+(x.pn?' · '+N(x.pn)+' guías se registran al cerrar el día':'')));
  const R=$('sR');R.innerHTML='';const pr=prs.slice().sort((a,b)=>b[1]-a[1]);const g=el('div','sxg');pr.forEach(([n,q])=>{const c=el('div');c.append(el('b',null,N(q)),el('span',null,n));c.title=n;g.append(c)});R.append(g)}
@@ -817,7 +817,8 @@ async function asegura(F){const lim=f2(new Date(hoy0()-6*864e5));if(!F||F>=lim||
   const ids=new Set(DES.map(o=>o.id));out.filter(o=>guia(o)&&!ids.has(o.id)).forEach(o=>DES.push(o));const ia=new Set(ALL.map(o=>o.id));out.filter(o=>!ia.has(o.id)).forEach(o=>ALL.push(o));CARG.add(F);msg('')}
  catch(e){if(e.message!=='auth')msg('No se pudo buscar ese día: '+e.message)}pinta()}
 if(!$('oDF').value)$('oDF').value=f2(new Date());if(!$('oRF').value)$('oRF').value=f2(new Date());
-$('oDF').onchange=()=>asegura($('oDF').value);$('oRF').onchange=()=>asegura($('oRF').value);
+$('oDF').onchange=()=>{$('oDF').dataset.u=Date.now();asegura($('oDF').value)};$('oRF').onchange=()=>{$('oRF').dataset.u=Date.now();asegura($('oRF').value)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const h=f2(new Date());for(const id of['oDF','oRF']){const i=$(id);if(i&&i.value!==h&&!(i.dataset.u&&Date.now()-(+i.dataset.u)<600000)){i.value=h;try{asegura(h)}catch(e){}}}});
 try{pinta()}catch(e){}
 /* ---------- aviso de versión nueva ---------- */
 (()=>{const hv=async()=>{const t=await fetch('/index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());let h=0;for(let i=0;i<t.length;i+=7)h=(h*31+t.charCodeAt(i))|0;return h+':'+t.length};let base=null;hv().then(x=>base=x).catch(()=>{});
