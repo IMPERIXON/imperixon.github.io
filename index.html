@@ -441,9 +441,9 @@ async function crearLote(ords){const os=ords.filter(o=>sh(o).labelUrl);if(!os.le
 const bajar=f=>{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 async function manifiesto(b){if(b.virtual)return manifUnido(b);const r=await api('/batches/'+b.id+'/manifest',{raw:true});return new File([await r.blob()],'manifiesto_'+(b.batchNumber||b.id)+'.pdf',{type:'application/pdf'})}
 const txtLote=b=>(b.batchNumber||'Lote')+' · '+N(b.totalOrders)+' guías · '+N(b.totalUnits)+' unidades';
-const WAK='lotesWA';const waSet=()=>new Set(LS.get(WAK,[]));const waMark=(id,on)=>{const st=waSet();on?st.add(id):st.delete(id);LS.set(WAK,[...st])};
+const WAK='lotesWA';const waSet=()=>new Set(LS.get(WAK,[]));const waMark=(id,on)=>{const st=waSet();const ids=[id];try{const Us=LS.get('lotesUnidos',[])||[];const u=Us.find(x=>x.id===id);if(u){const f=firmaU(u);ids.push('f:'+f);Us.forEach(x=>{try{if(firmaU(x)===f)ids.push(x.id)}catch(e){}});(u.partes||[]).forEach(p=>ids.push(p.id||p))}}catch(e){}ids.forEach(i=>on?st.add(i):st.delete(i));LS.set(WAK,[...st])};
 if(!LS.get('waDesde',0))LS.set('waDesde',new Date(2026,11,3,19,0).getTime());
-const waOk=b=>waSet().has(b.id)||new Date(b.createdAt).getTime()<LS.get('waDesde',0);
+const waOk=b=>{const S=waSet();if(S.has(b.id)||new Date(b.createdAt).getTime()<LS.get('waDesde',0))return true;if(b.virtual||String(b.id).startsWith('u')){try{const f=firmaU(b);if(S.has('f:'+f))return true;if((LS.get('lotesUnidos',[])||[]).some(u=>S.has(u.id)&&firmaU(u)===f))return true}catch(e){}}return false};
 const cierres=()=>{const cs=LS.get('cierres',{});const c=LS.get(CK,null);if(c&&c.activo&&!cs[c.fecha])cs[c.fecha]=c.t;return cs};
 const diaLote=b=>{const d=new Date(b.createdAt);const f=f2(d);const t=cierres()[f];return t&&d.getTime()>=t?f2(sigDia(d)):f};
 async function lotesDe(F){const[y,mo,dd]=F.split('-').map(Number);const a=new Date(y,mo-1,dd-3),z=new Date(y,mo-1,dd,23,59,59,999);
@@ -1526,7 +1526,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    for(const x of arr(k)){const id=idOf(tp,x);vistos.add(id);const h=hs(JSON.stringify(x));const m=L[id];if(!m){L[id]={t:primera?0:ahora,h};c=true}else if(m.h!==h||m.del){L[id]={t:ahora,h};c=true}}
    for(const[id,m]of Object.entries(L))if(!vistos.has(id)&&!m.del){L[id]={t:ahora,h:'',del:1};c=true}
    M['ini_'+k]=1}
-  if(c)guardaM();return c}
+  if(c){if(!M.sucio)M.desde=Date.now();M.sucio=(M.sucio||0)+1;guardaM()}return c}
  function copia(){const s={dv:M.dv,t:Date.now(),v:{},l:{}};
   for(const[k,tp]of Object.entries(SK)){if(tp==='v'){const m=M.v[k];if(m)s.v[k]={t:m.t,r:gi(k)};continue}
    const L=M.l[k]||{};const by=new Map(arr(k).map(x=>[idOf(tp,x),x]));const o={};const lim=Date.now()-30*864e5;
@@ -1546,28 +1546,34 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
  async function prepara(){const code=gi('impCode');if(!code)return false;if(CK&&TOP)return true;const en=new TextEncoder();
   const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');TOP='adesp-'+hex(await crypto.subtle.digest('SHA-256',en.encode(code+'t'))).slice(0,24)+'-sync';
   const base=await crypto.subtle.importKey('raw',en.encode(code),'PBKDF2',false,['deriveKey']);CK=await crypto.subtle.deriveKey({name:'PBKDF2',salt:en.encode('altamira-nube'),iterations:100000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);return true}
- async function publica(){if(!await prepara())return;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},CK,new TextEncoder().encode(JSON.stringify(copia())));
-  const body='NUBE1:'+b64(iv)+':'+b64(ct);const r=await fetch('https://ntfy.sh/'+TOP,{method:'PUT',headers:{Filename:'nube.txt'},body});if(!r.ok)throw new Error('HTTP '+r.status);ULT=Date.now()}
+ async function publica(){if(!await prepara())return;const g0=M.sucio||0;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},CK,new TextEncoder().encode(JSON.stringify(copia())));
+  const body='NUBE1:'+b64(iv)+':'+b64(ct);const r=await fetch('https://ntfy.sh/'+TOP,{method:'PUT',headers:{Filename:'nube.txt'},body});if(!r.ok)throw new Error('HTTP '+r.status);ULT=Date.now();if((M.sucio||0)===g0){M.sucio=0;M.desde=0}guardaM();estado()}
  async function abre(txt){if(!txt.startsWith('NUBE1:'))return null;const[,iv,ct]=txt.split(':');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv)},CK,ub(ct));return JSON.parse(new TextDecoder().decode(pt))}
- let SINCE='12h',LISTO=false,ULT=0,corre=false,tPub=0;
+ let SINCE='12h',LISTO=false,ULT=0,corre=false,tPub=0,tPubT=0;const tPubVivo=()=>false;
  async function recibe(){if(corre||!await prepara())return new Set();corre=true;const tot=new Set();
   try{const txt=await fetch('https://ntfy.sh/'+TOP+'/json?poll=1&since='+SINCE,{cache:'no-store'}).then(r=>r.text());const ms=[];
    for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;SINCE=m.id;ms.push(m)}
    // si es la primera vez, basta con las 3 copias más nuevas que se puedan abrir
-   const lista=LISTO?ms:ms.slice(-3);
+   const lista=LISTO?ms:ms.slice(-15);
    for(const m of lista){try{let t=m.message||'';if(m.attachment&&m.attachment.url){const r=await fetch(m.attachment.url);if(!r.ok)continue;t=await r.text()}const s=await abre(t);if(!s||s.dv===M.dv&&LISTO)continue;mezcla(s).forEach(k=>tot.add(k));if(s.t>ULT&&s.dv!==M.dv)ULT=Math.max(ULT,s.t)}catch(e){}}}
   catch(e){}finally{corre=false}return tot}
- const programa=()=>{clearTimeout(tPub);tPub=setTimeout(()=>publica().catch(()=>{}),2000)};
+ let boP=15000;const programa=d=>{clearTimeout(tPub);tPub=setTimeout(()=>publica().then(()=>{boP=15000}).catch(()=>{estado();programa(boP);boP=Math.min(boP*2,240000)}),d==null?1200:d)};
+ function estado(){let d=document.getElementById('nubeEst');const pend=M.sucio&&M.desde&&Date.now()-M.desde>10000;
+  if(!pend){if(d)d.remove();return}if(!d){d=document.createElement('div');d.id='nubeEst';d.style.cssText='position:fixed;left:12px;bottom:12px;z-index:70;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:999px;padding:6px 12px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12)';d.onclick=()=>{d.textContent='Subiendo…';programa(0)};document.body.append(d)}
+  d.textContent=(navigator.onLine===false?'Sin internet · ':'')+'⟳ Cambios sin pasar a los otros dispositivos (toca para reintentar)'}
  function aviso(keys){const r=[...keys].filter(k=>RECARGA.has(k));if(!r.length)return;let d=document.getElementById('nubeAv');if(!d){d=document.createElement('div');d.id='nubeAv';d.style.cssText='position:fixed;left:12px;right:12px;bottom:18px;z-index:71;background:#111827;color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.append(d)}
   d.innerHTML='';const t=document.createElement('div');t.style.flex='1';t.textContent='Hay cambios de otro dispositivo (devoluciones / rollo).';const b=document.createElement('button');b.className='sm';b.textContent='Actualizar';b.onclick=()=>location.reload();d.append(t,b)}
  async function inicio(){escanea();await recibe();LISTO=true;
-  if(escanea()||!ULT||Date.now()-ULT>6*3600e3)programa();
+  if(!M.pub2){M.pub2=1;M.sucio=(M.sucio||0)+1;M.desde=Date.now();guardaM()}
+  if(escanea()||M.sucio||!ULT||Date.now()-ULT>6*3600e3)programa();
+  setInterval(()=>{estado();if(M.sucio&&!tPubVivo())programa(0)},20000);
+  window.addEventListener('online',()=>{if(M.sucio)programa(0)});
   setInterval(()=>{if(escanea())programa()},1500);
   // 09/12: los cambios de otros dispositivos llegan al instante (ntfy en vivo) y se aplican sin recargar
   let tR=0;const pide=()=>{clearTimeout(tR);tR=setTimeout(()=>recibe(),300)};
   let boV=30000;const vivo=()=>{if(!TOP)return;try{const es=new EventSource('https://ntfy.sh/'+TOP+'/sse');es.onopen=()=>{boV=30000};es.onmessage=pide;es.onerror=()=>{try{es.close()}catch(e){}setTimeout(vivo,boV);boV=Math.min(boV*2,600000)}}catch(e){}};vivo();
   setInterval(()=>{if(!document.hidden)recibe()},180000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)recibe()})}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){recibe();if(M.sucio)programa(0)}else if(escanea()||M.sucio){clearTimeout(tPub);publica().catch(()=>programa(3000))}})}
  window.NUBE={publica,recibe,escanea,copia};
  setTimeout(inicio,300)})();
 
