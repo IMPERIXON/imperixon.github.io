@@ -1083,9 +1083,12 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
  const bT=el('button','pri','Terminar verificación');bT.style.cssText='width:100%;min-height:46px;margin-top:8px;background:#1f8a4c;border-color:#1f8a4c';bT.disabled=!pend.length;bT.onclick=terminaPrep;
  const bN=el('button','sm','Actualizar lotes');bN.style.marginTop='8px';bN.onclick=async()=>{bN.disabled=true;bN.textContent='Buscando…';try{await cargaPrep()}catch(e){}pintaPrep()};
  P.append(bT,bN);if(res)P.append(res);
- if(S.ver.length){P.append(el('h2',null,'Registro de verificaciones'));S.ver.slice().reverse().forEach(v=>P.append(tarjetaVer(f,v,S)))}
  const mansSueltos=S.mans.filter(m=>!S.ver.some(v=>v.man===m.t));
- if(mansSueltos.length){P.append(el('h2',null,'Manifiestos de salida'));mansSueltos.slice().reverse().forEach(m=>{const d=el('div','dv');d.append(el('div','c',hh(m.t)+' · '+m.keys.length+' guías'+(m.u?' · '+m.u:'')));d.append(...manBotones(f,m));P.append(d)})}
+ const VV=S.ver.concat(mansSueltos.map(m=>{const nmB=b=>b.batchNumber||'Lote';const esc=Object.values(S.g).filter(x=>x.t<=m.t).length;const comp=[],parc=[];
+   PL.forEach(b=>{const gs=LOTC.get(b.id).gs;const fal=gs.filter(g=>!(S.g[g.k]&&S.g[g.k].t<=m.t));if(!fal.length)comp.push([nmB(b),gs.length]);else if(fal.length<gs.length)parc.push([nmB(b),fal.map(g=>g.c+(g.p?' · '+g.p:''))])});
+   return{t:m.t,u:m.u,tot:RS.T,esc,comp,parc,nada:[],fuera:[],rep:[],man:m.t,gs:m.keys.map(k=>{const h=PIDX.get(k);return[gfull(k),h?nmB(h.b):'',h?h.g.p:'']})}})).sort((a,b)=>a.t-b.t);
+ if(VV.length){P.append(el('h2',null,'Registro de verificaciones'));VV.slice().reverse().forEach(v=>P.append(tarjetaVer(f,v,S)))}
+ if(false){P.append(el('h2',null,'Manifiestos de salida'));mansSueltos.slice().reverse().forEach(m=>{const d=el('div','dv');d.append(el('div','c',hh(m.t)+' · '+m.keys.length+' guías'+(m.u?' · '+m.u:'')));d.append(...manBotones(f,m));P.append(d)})}
 }
 function tarjetaVer(f,v,S){const fl=v.parc.reduce((s,x)=>s+x[1].length,0);const d=el('div','dv'+(fl||v.fuera.length?' mal':''));
  const top=el('div','b');top.style.marginTop='0';const t=el('div','c',hh(v.t)+(v.u?' · '+v.u:''));t.style.flex='1';top.append(t,el('span','tag '+(fl?'a':'g'),fl?'Faltan '+fl:'Completa'));d.append(top);
