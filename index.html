@@ -1036,7 +1036,7 @@ btnBusca($('oQ'),'oQS',()=>ALL.map(guia).filter(Boolean));btnBusca($('q'),'qS',(
 /* ---------- preparar salida ---------- */
 const PF=()=>$('oLF').value||f2(new Date());
 function resPrep(){const S=pGet(PFE||PF());let T=0,V=0;const f=PL.map(b=>{const gs=LOTC.get(b.id).gs;const n=gs.filter(g=>S.g[g.k]).length;T+=gs.length;V+=n;return[(b.batchNumber||'Lote')+(S.ent[b.id]?' · entregado':''),n+' / '+gs.length]});f.push(['Total',V+' / '+T,1]);return{T,V,f}}
-const pGet=f=>{const x=LS.get('prepSal_'+f,null)||{};x.g=x.g||{};x.ent=x.ent||{};x.fuera=x.fuera||[];x.rep=x.rep||{};x.man=x.man||{};x.mans=x.mans||[];return x};const pSet=(f,x)=>LS.set('prepSal_'+f,x);
+const pGet=f=>{const x=LS.get('prepSal_'+f,null)||{};x.g=x.g||{};x.ent=x.ent||{};x.fuera=x.fuera||[];x.rep=x.rep||{};x.man=x.man||{};x.mans=x.mans||[];x.ver=x.ver||[];return x};const pSet=(f,x)=>LS.set('prepSal_'+f,x);
 const LOTC=new Map();let PL=[],PIDX=new Map(),PFE=null,PT=0;
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
  await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', ')})),gs:[]})}));
@@ -1070,6 +1070,12 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
  const m=el('p','msg');m.id='rpM';
  const go=async()=>{const v=inp.value.trim();if(!v)return;inp.value='';const z=await prepScan(v);const mm=$('rpM');if(mm){mm.textContent=(z.ok?'✓ ':'✗ ')+z.txt+' · '+z.sub;mm.style.color=z.ok?'var(--go)':'var(--stop)'}const i2=$('rpI');if(i2)i2.focus()};
  inp.id='rpI';ad.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};r.append(inp,ad);P.append(r,m);
+ {const sr=el('div','row');sr.style.cssText='margin-top:4px;flex-wrap:nowrap';const si=el('input');si.placeholder='Buscar guía: ¿ya se escaneó?';si.autocomplete='off';si.id='rpB';const sm=el('div');
+  const busca=()=>{sm.innerHTML='';const raw=si.value.trim();if(!raw)return;const S2=pGet(f);let k=gk(raw);let cand=[k];if(!PIDX.has(k)){const q=raw.replace(/[^0-9A-Za-z]/g,'').toUpperCase();cand=[...PIDX.keys()].filter(x=>x.endsWith(q)||x.includes(q));if(!cand.length){const fu=S2.fuera.includes(k);sm.append(el('div','dv mal',(fu?gfull(k)+' se escaneó, pero no es de ningún lote del '+fd2(f):'No encontré esa guía en los lotes del '+fd2(f))));return}}
+   const CX=refrescaCx();cand.slice(0,8).forEach(kk=>{const h=PIDX.get(kk),e=S2.g[kk],nm=h.b.batchNumber||'Lote';const cx=CX.has(h.g.id);const d=el('div','dv'+(e?'':cx?' mal':' pen'));
+    d.append(el('div','c',(e?'✓ ':cx?'⊘ ':'✗ ')+h.g.c+(e?' · escaneada':cx?' · cancelada':' · NO escaneada')),el('div','p',(e?'A las '+hh(e.t)+(e.u?' por '+e.u:'')+' · ':'')+nm+(S2.ent[h.b.id]?' (entregado)':'')+(h.g.p?' · '+h.g.p:'')+(S2.rep[kk]?' · leída '+S2.rep[kk]+' veces':'')));sm.append(d)});
+   if(cand.length>8)sm.append(el('div','p','… y '+(cand.length-8)+' más: escribe más dígitos'))};
+  si.oninput=()=>{clearTimeout(si._t);si._t=setTimeout(busca,250)};sr.append(si);P.append(sr,sm)}
  if(!PL.length)P.append(el('div','p','No hay lotes en Drop para el '+fd2(f)+'.'));
  PL.forEach(b=>P.append(filaPrep(b,S)));
  {const rk=Object.keys(S.rep);if(rk.length){const d=el('div','dv mal');d.append(el('div','c',rk.length+(rk.length===1?' guía repetida':' guías repetidas')),el('div','p',rk.map(k=>gfull(k)+' ×'+S.rep[k]).join(', ')));const bb=el('div','b');const c=el('button','sm','Limpiar aviso');c.onclick=()=>{const S2=pGet(f);S2.rep={};pSet(f,S2);pintaPrep()};bb.append(c);d.append(bb);P.append(d)}}
@@ -1077,12 +1083,48 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
  const bT=el('button','pri','Terminar verificación');bT.style.cssText='width:100%;min-height:46px;margin-top:8px;background:#1f8a4c;border-color:#1f8a4c';bT.disabled=!pend.length;bT.onclick=terminaPrep;
  const bN=el('button','sm','Actualizar lotes');bN.style.marginTop='8px';bN.onclick=async()=>{bN.disabled=true;bN.textContent='Buscando…';try{await cargaPrep()}catch(e){}pintaPrep()};
  P.append(bT,bN);if(res)P.append(res);
- if(S.mans.length){P.append(el('h2',null,'Manifiestos de salida'));S.mans.slice().reverse().forEach(m=>{const d=el('div','dv');d.append(el('div','c',hh(m.t)+' · '+m.keys.length+' guías'+(m.u?' · '+m.u:'')));d.append(...manBotones(f,m));P.append(d)})}
+ if(S.ver.length){P.append(el('h2',null,'Registro de verificaciones'));S.ver.slice().reverse().forEach(v=>P.append(tarjetaVer(f,v,S)))}
+ const mansSueltos=S.mans.filter(m=>!S.ver.some(v=>v.man===m.t));
+ if(mansSueltos.length){P.append(el('h2',null,'Manifiestos de salida'));mansSueltos.slice().reverse().forEach(m=>{const d=el('div','dv');d.append(el('div','c',hh(m.t)+' · '+m.keys.length+' guías'+(m.u?' · '+m.u:'')));d.append(...manBotones(f,m));P.append(d)})}
 }
+function tarjetaVer(f,v,S){const fl=v.parc.reduce((s,x)=>s+x[1].length,0);const d=el('div','dv'+(fl||v.fuera.length?' mal':''));
+ const top=el('div','b');top.style.marginTop='0';const t=el('div','c',hh(v.t)+(v.u?' · '+v.u:''));t.style.flex='1';top.append(t,el('span','tag '+(fl?'a':'g'),fl?'Faltan '+fl:'Completa'));d.append(top);
+ const kp=el('div','kp');[[v.esc,'escaneadas'],[v.tot-v.esc,'faltan'],[v.tot,'guías del día']].forEach(([n,t])=>{const z=el('div');z.append(el('b',null,N(n)),document.createTextNode(t));kp.append(z)});d.append(kp);
+ if(v.comp.length)d.append(el('div','p','Entregados: '+v.comp.map(x=>x[0]+' ('+x[1]+')').join(', ')));
+ v.parc.forEach(([n,fal])=>{d.append(el('div','c',n+' · faltaron '+fal.length));fal.forEach(g=>{const r=el('div','p','✗ '+g);r.style.color='var(--stop)';d.append(r)})});
+ const det=el('div');det.hidden=true;
+ if(v.nada.length)det.append(el('div','p','Sin empezar: '+v.nada.map(x=>x[0]+' ('+x[1]+')').join(', ')));
+ if(v.fuera.length)det.append(el('div','p','Fuera de lote: '+v.fuera.join(', ')));
+ if(v.rep.length)det.append(el('div','p','Repetidas: '+v.rep.map(x=>x[0]+' ×'+x[1]).join(', ')));
+ if(v.gs&&v.gs.length){const g=el('div','p','Guías verificadas en esta salida: '+v.gs.map(x=>x[0]).join(', '));g.style.overflowWrap='anywhere';det.append(g)}
+ const m=v.man&&S.mans.find(x=>x.t===v.man);if(m){det.append(el('div','c','Manifiesto de esta salida'));det.append(...manBotones(f,m))}
+ const bb=el('div','b');const vb=el('button','sm','Ver detalle');vb.onclick=()=>{det.hidden=!det.hidden;vb.textContent=det.hidden?'Ver detalle':'Ocultar'};bb.append(vb);d.append(bb,det);return d}
+function verBotones(f,v){const mk=(t,fn)=>{const b=el('button','sm',t);b.onclick=async()=>{b.disabled=true;try{await fn(await verPDF(f,v))}catch(e){alert('No se pudo armar el comprobante: '+e.message)}b.disabled=false};return b};
+ return[mk('Comprobante PDF',async file=>{if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:'Verificación de salida '+fd2(f)+' '+hh(v.t)})}catch(e){if(e&&e.name!=='AbortError')bajar(file)}}else bajar(file)}),mk('Descargar',async file=>bajar(file))]}
+async function verPDF(f,v){await ldPL();const{PDFDocument,StandardFonts,rgb}=PDFLib;const doc=await PDFDocument.create();const F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
+ const W=595,H=842,M=42;let pg,y;const np=()=>{pg=doc.addPage([W,H]);y=H-M};np();const cl=t=>String(t).replace(/[^\x20-\x7E¡-ÿ]/g,'');const gris=rgb(.42,.45,.5),rojo=rgb(.75,.1,.1),verde=rgb(.1,.5,.25);
+ const ln=(t,o={})=>{const sz=o.s||10,fo=o.b?B:F,x0=M+(o.i||0);const ws=cl(t).split(' ');let l='';const out=[];for(const w of ws){const tt=l?l+' '+w:w;if(fo.widthOfTextAtSize(tt,sz)>W-M-x0&&l){out.push(l);l=w}else l=tt}out.push(l);for(const z of out){if(y<M+sz)np();pg.drawText(z,{x:x0,y:y-sz,size:sz,font:fo,color:o.c||rgb(.07,.09,.15)});y-=sz+4}y-=o.g||0};
+ const hr=()=>{if(y<M+10)np();pg.drawLine({start:{x:M,y:y-2},end:{x:W-M,y:y-2},thickness:.6,color:rgb(.85,.86,.88)});y-=10};
+ const fl=v.parc.reduce((s,x)=>s+x[1].length,0);const d=new Date(v.t);
+ ln('Comprobante de verificación de salida',{s:16,b:true,g:2});ln('Día de salida: '+fd2(f)+'   ·   Verificado: '+d.toLocaleDateString('es-HN')+' '+hh(v.t)+(v.u?'   ·   Por: '+v.u:''),{c:gris,g:6});hr();
+ ln((fl?'CON FALTANTES: '+fl+(fl===1?' guía':' guías'):'COMPLETA'),{s:12,b:true,c:fl?rojo:verde,g:2});
+ ln('Guías verificadas del día: '+v.esc+' de '+v.tot+(v.gs?'   ·   En esta salida: '+v.gs.length:''),{g:2});
+ if(v.comp.length)ln('Lotes entregados: '+v.comp.map(x=>x[0]+' ('+x[1]+' guías)').join(', '),{g:2});
+ if(v.nada.length)ln('Lotes sin empezar: '+v.nada.map(x=>x[0]+' ('+x[1]+')').join(', '),{c:gris,g:2});y-=4;
+ if(fl){hr();ln('Guías que faltaron',{b:true,s:11,g:2});v.parc.forEach(([n,g])=>{ln(n+' · '+g.length,{b:true});g.forEach(z=>ln('- '+z,{i:10}));y-=4})}
+ if(v.fuera.length){hr();ln('Escaneadas fuera de lote',{b:true,s:11,g:2});ln(v.fuera.join(', '),{g:4})}
+ if(v.rep.length){hr();ln('Repetidas',{b:true,s:11,g:2});ln(v.rep.map(x=>x[0]+' x'+x[1]).join(', '),{g:4})}
+ if(v.gs&&v.gs.length){hr();ln('Guías verificadas en esta salida ('+v.gs.length+')',{b:true,s:11,g:4});v.gs.forEach((g,i)=>ln((i+1)+'. '+g[0]+(g[1]?'  ·  '+g[1]:'')+(g[2]?'  ·  '+g[2]:''),{s:9}))}
+ y-=10;ln('Generado por la app de despachos · '+new Date().toLocaleString('es-HN'),{s:8,c:gris});
+ const hm=d.getHours().toString().padStart(2,'0')+d.getMinutes().toString().padStart(2,'0');return new File([await doc.save()],'Verificacion_'+f+'_'+hm+'.pdf',{type:'application/pdf'})}
 function terminaPrep(){const f=PFE;const S=pGet(f);const pend=PL.filter(b=>!S.ent[b.id]);const now=Date.now();
  const comp=[],parc=[],nada=[];pend.forEach(b=>{const gs=LOTC.get(b.id).gs;const fal=gs.filter(g=>!S.g[g.k]);if(!fal.length)comp.push(b);else if(fal.length<gs.length)parc.push([b,fal]);else nada.push([b,fal])});
  comp.forEach(b=>{S.ent[b.id]=now;psPub({a:'e',f,l:b.id,t:now})});
  const CXm=refrescaCx();const mk=Object.keys(S.g).filter(k=>!S.man[k]&&PIDX.has(k)&&!CXm.has(PIDX.get(k).g.id));let MAN=null;if(mk.length){MAN={t:now,keys:mk,u:UNOM};S.mans.push(MAN);mk.forEach(k=>S.man[k]=now);psPub({a:'m',f,t:now,keys:mk})}
+ const RS0=resPrep();const nmB=b=>b.batchNumber||'Lote';
+ const VR={t:now,u:UNOM,tot:RS0.T,esc:RS0.V,comp:comp.map(b=>[nmB(b),LOTC.get(b.id).gs.length]),parc:parc.map(([b,fal])=>[nmB(b),fal.map(g=>g.c+(g.p?' · '+g.p:''))]),nada:nada.map(([b,fal])=>[nmB(b),fal.length]),
+  fuera:S.fuera.map(gfull),rep:Object.keys(S.rep).map(k=>[gfull(k),S.rep[k]]),man:MAN?MAN.t:0,gs:mk.map(k=>{const h=PIDX.get(k);return[gfull(k),h?nmB(h.b):'',h?h.g.p:'']})};
+ S.ver.push(VR);psPub({a:'v',f,v:VR});
  pSet(f,S);
  const R=el('div','dv'+(parc.length||S.fuera.length?' mal':''));R.style.marginTop='10px';
  R.append(el('div','c',parc.length?'Faltan guías por verificar':(comp.length?'Listo para entrega':'No se escaneó ningún lote completo')));
@@ -1244,6 +1286,7 @@ async function psPoll(){if(PSY.run)return;PSY.run=true;let ch=false;try{const t=
  for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;PSY.since=m.id;let ev;try{ev=await uDescifra(JSON.parse(m.message))}catch(e){continue}
   if(ev.a==='cx'||ev.a==='ucx'){const L=LS.get('canceladasApp',[]);const i=L.findIndex(x=>x.id===ev.id);if(ev.a==='cx'&&i<0){L.push({id:ev.id,g:ev.g,n:ev.n,t:ev.t,app:true,u:ev.u});LS.set('canceladasApp',L);ch=true}else if(ev.a==='ucx'&&i>=0){L.splice(i,1);LS.set('canceladasApp',L);ch=true}continue}
   const S=pGet(ev.f);let c=false;
+  if(ev.a==='v'){if(ev.v&&!S.ver.some(x=>x.t===ev.v.t)){S.ver.push(ev.v);S.ver.sort((a,b)=>a.t-b.t);c=true}}else
   if(ev.a==='m'){if(!S.mans.some(x=>x.t===ev.t)){S.mans.push({t:ev.t,keys:ev.keys,u:ev.u});ev.keys.forEach(k=>S.man[k]=ev.t);c=true}}else
   if(ev.a==='g'&&!S.g[ev.k]){S.g[ev.k]={l:ev.l,t:ev.t,u:ev.u};c=true}else if(ev.a==='ug'&&S.g[ev.k]){delete S.g[ev.k];c=true}
   else if(ev.a==='e'&&!S.ent[ev.l]){S.ent[ev.l]=ev.t;c=true}else if(ev.a==='ue'&&S.ent[ev.l]){delete S.ent[ev.l];c=true}
