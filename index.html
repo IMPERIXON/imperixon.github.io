@@ -122,11 +122,14 @@ let ac=null;const beep=()=>{if(!$('snd').checked)return;try{ac=ac||new AudioCont
 const add=raw=>{const f=findAll(raw);let n=0,r=0;for(const c of f){if(D.some(x=>x.c===c)){r++;continue}D.push({c,m:0,k:0,t:Date.now()});n++}if(n)save();return {n,r,f}};
 const set=(c,p)=>{D=D.map(x=>x.c===c?{...x,...p}:x);save();search()};
 function card(x,inL){const q=qty(x.c),m=Math.min(x.m||0,q),hu=Math.max(0,Math.min(herQ(x.c),q-m)),k=Math.min(x.k||0,hu);
-  const d=el('div','dv'+(m>=q?' mal':(!x.r&&!m&&!k?' pen':'')));d.append(el('div','c',x.c+(inL?((m||k)?(x.ok?' · ✓ guardada':' · falta guardar'):x.r?' · ✓ buena':' · sin revisar'):'')),el('div','p',prod(x.c)));
+  const d=el('div','dv'+(x.w||m>=q?' mal':(!x.r&&!m&&!k?' pen':'')));d.append(el('div','c',x.c+(inL?(x.w?(x.ok?' · producto incorrecto ✓':' · producto incorrecto · falta guardar'):(m||k)?(x.ok?' · ✓ guardada':' · falta guardar'):x.r?' · ✓ buena':' · sin revisar'):'')),el('div','p',prod(x.c)));
   if(!inL){const b=el('div','b');const a=el('button','pri','Agregar al lote');a.onclick=()=>{add(x.c);search()};b.append(a);d.append(b);return d}
   const b=el('div','b');if(q>1){const mi=el('button','','−');mi.onclick=()=>set(x.c,{m:Math.max(0,m-1),ok:false,r:true});const pl=el('button','','+');pl.onclick=()=>set(x.c,{m:Math.min(q,m+1),ok:false,r:true});b.append(el('span','p','Dañadas: '+m+' de '+q),mi,pl)}
   else{const bm=el('button',m?'on':'',m?'Dañado ✓':'Dañado');bm.onclick=()=>set(x.c,{m:m?0:1,ok:false,r:true});b.append(bm)}
-  const bx=el('button','','Quitar');bx.onclick=()=>{D=D.filter(y=>y.c!==x.c);save();search()};b.append(bx);d.append(b);
+  const bw=el('button',x.w?'on':'',x.w?'Producto incorrecto ✓':'Producto incorrecto');bw.onclick=()=>set(x.c,x.w?{w:0,wn:'',ok:false}:{w:1,m:0,k:0,ok:false,r:true,kc:true});
+  const bx=el('button','','Quitar');bx.onclick=()=>{D=D.filter(y=>y.c!==x.c);save();search()};b.append(bw,bx);d.append(b);
+  if(x.w){if(b.firstChild!==bw)[...b.children].forEach(z=>{if(z!==bw&&z!==bx)z.remove()});const wn=el('input');wn.placeholder='¿Qué producto vino? (opcional)';wn.value=x.wn||'';wn.style.marginTop='8px';d.append(wn);
+   const g=el('button',x.ok?'on':'pri',x.ok?'✓ Guardada':'Guardar');g.style.cssText='width:100%;margin-top:8px';g.onclick=()=>{set(x.c,{wn:wn.value.slice(0,120),ok:true,r:true});$('q').value='';$('res').innerHTML='';$('msg').textContent='✓ '+x.c+' guardada como producto incorrecto'};d.append(g);return d}
   if(hu>0){const bb=el('div','b');const l=el('span','p','HER LOSS: ¿caja bien?');l.style.color='var(--amb)';bb.append(l);
     if(hu>1){const km=el('button','','−');km.onclick=()=>set(x.c,{k:Math.max(0,k-1),kc:true,ok:false});const kp=el('button','','+');kp.onclick=()=>set(x.c,{k:Math.min(hu,k+1),kc:true,ok:false});bb.append(el('span','p','Sin caja: '+k+' de '+hu),km,kp)}
     else{const kb=el('button',x.kc&&!k?'on':'','Caja bien');kb.onclick=()=>set(x.c,{k:0,kc:true});const kd=el('button',k?'on':'','Caja dañada');kd.onclick=()=>set(x.c,{k:1,kc:true,ok:false});bb.append(kb,kd)}d.append(bb)}
@@ -138,28 +141,29 @@ function search(){const raw=$('q').value.toUpperCase().trim();const R=$('res');R
   let it=D.filter(x=>mt(x.c));if(!it.length&&!full.length)it=D.filter(x=>ml(x.c));it.forEach(x=>R.append(card(x,true)));
   if(!it.length){let cand=full.length?full:Object.keys(G).filter(mt);if(!cand.length&&!full.length)cand=Object.keys(G).filter(ml);cand=cand.slice(0,6);R.append(el('p','p',cand.length?'No está en el lote. ¿Es alguna de estas?':'No encontré esa guía'));cand.forEach(c=>R.append(card({c,m:0},false)))}}
 $('q').addEventListener('input',search);
-function draw(){const L=$('list');L.innerHTML='';let ok=0,bad=0,pend=0;D.slice().reverse().forEach(x=>{const q=qty(x.c),m=Math.min(x.m||0,q),k=Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k;if(!x.r&&!m&&!k)pend++;L.append(card(x,true))});
+function draw(){const L=$('list');L.innerHTML='';let ok=0,bad=0,pend=0;D.slice().reverse().forEach(x=>{const q=qty(x.c),m=x.w?q:Math.min(x.m||0,q),k=x.w?0:Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k;if(!x.r&&!m&&!k)pend++;L.append(card(x,true))});
   $('kT').textContent=D.length;$('kO').textContent=ok;$('kB').textContent=bad;$('cnt').textContent='Escaneado: '+D.length;
   const hb=D.filter(x=>herQ(x.c)&&!x.kc).length;$('pend').textContent=(pend?pend+' guías sin revisar':'Todas revisadas')+(hb?' · '+hb+' HER LOSS sin revisar caja':'');
-  $('out').value=D.length?'DEVOLUCIONES '+new Date().toLocaleString('es-HN')+(EO?' CORRECCION DE '+EO:'')+'\n'+D.map(x=>[x.c,'m='+(x.m||0),'k='+(x.k||0),x.kc?'kc':'',x.n?'n='+x.n.replace(/[|\n]/g,' '):''].filter(Boolean).join('|')).join('\n'):''}
+  $('out').value=D.length?'DEVOLUCIONES '+new Date().toLocaleString('es-HN')+(EO?' CORRECCION DE '+EO:'')+'\n'+D.map(x=>[x.c,'m='+(x.m||0),'k='+(x.k||0),x.kc?'kc':'',x.n?'n='+x.n.replace(/[|\n]/g,' '):'',x.w?'incorrecto'+(x.wn?'='+x.wn.replace(/[|\n]/g,' '):''):''].filter(Boolean).join('|')).join('\n'):''}
 const enviar=async()=>{const t=$('out').value;if(!t)return false;try{const r=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'form-name=devoluciones&lote='+encodeURIComponent(t)});return r.ok}catch(e){return false}};
 function planDevol(D,X){const K=X.key;
  const BL=["RESVERATROL PLUS","DEOS","Neurazenx","HGH de CareMakersLab","Moringa","URO PROBIOTIC","FUNRICH JOINT HEALTH","Whitening Skin","Enzimas Digestivas","Glicopill","COLLAGEN PEPTIDES","Clearstem","Candida Cleanse","Woman Curves","Rainbow Light Mens One","HEM HERO","15 Day Cleanse","RHODIOLA ROSEA","DHT Blocker","Rainbow Light Womens One","Rainbow Light Womens One Multivitamínico Completo para Mujer","Ethiopian Black Seed Oil"];
  const NG=["NAD SELERB","MAGNESIUM 12IN1 COMPLEX","Testo Ultra Blu e Special Edition","MegaRed","CORTISOL CALM","NAD Resveratrol","HAIR GROWTH","Liver Cleanse Detox","Drenaje Linfático","Selerb Metaburn X60","AHCC Kinoko Platinum","Blvck Shilajit X60","Nad Pro Max"];
  const KB=new Set(BL.map(K)),KN=new Set(NG.map(K));
  const destino=p=>{const k=K(p);if(KB.has(k))return['CAPSULA BOTE BLANCO'];if(KN.has(k))return['CAPSULA BOTE NEGRO'];if(k===K('COMBO PRAST ATE HEALTH NITRIC OXIDE'))return['Prostate Health','Nitric Oxide'];if(k===K('PRAST ATE HEALTH')||k===K('PROSTATE HEALTH'))return['Prostate Health'];return X.invk[k]?[X.invk[k]]:null};
- const filas=[],inv=[],ok={},mal={},sin={},noenc=[],dup=[];const seen=new Set();const add=(o,k,v)=>o[k]=(o[k]||0)+v;
+ const filas=[],inv=[],ok={},mal={},sin={},noenc=[],dup=[],inc={};const seen=new Set();const add=(o,k,v)=>o[k]=(o[k]||0)+v;
  for(const it of D){const c=it.c;if(seen.has(c))continue;seen.add(c);if(X.dev.has(c)){dup.push(c);continue}
+  if(it.w){const wn=String(it.wn||'').trim();filas.push([c,'PRODUCTO INCORRECTO'+(wn?' (vino: '+wn+')':'')]);const sw=X.sal[c]||[];if(!sw.length)noenc.push(c);sw.forEach(([p,q])=>add(inc,p,q));continue}
   const sal=X.sal[c]||[];const tot=sal.reduce((s,x)=>s+x[1],0)||1;const m=Math.max(0,Math.min(+it.m||0,tot));const kb=Math.max(0,+it.k||0);
   let est=m===0?'DEVOLUCIÓN':(m>=tot?'INUTILIZABLE':'DEVOLUCIÓN - '+m+' INUTILIZABLE');const nota=String(it.n||'').trim();if(m&&nota)est+=' ('+nota+')';if(kb)est+=' ('+kb+' SIN CAJA)';
   filas.push([c,est]);if(!sal.length){noenc.push(c);continue}
   let left=m,kl=kb;for(const[p,q]of sal){const mm=Math.min(left,q);left-=mm;let o=q-mm;if(mm)add(mal,p,mm);
    if(o&&K(p)===K('HER LOSS')&&kl){const kk=Math.min(kl,o);kl-=kk;o-=kk;inv.push([c,'HER LOSS SIN CAJA',kk]);add(ok,'HER LOSS (sin caja)',kk)}
    if(o){add(ok,p,o);const d=destino(p);if(d)d.forEach(t=>inv.push([c,t,o]));else add(sin,p,o)}}}
- return{filas,inv,ok,mal,sin,noenc,dup}}
+ return{filas,inv,ok,mal,sin,noenc,dup,inc}}
 function resumenDevol(pl,txt){let R=$('dvRes');if(!R){R=el('div','card');R.id='dvRes';$('msg').after(R)}R.innerHTML='';R.append(el('div','c',txt));
  const sec=(t,o)=>{const e=Object.entries(o);if(!e.length)return;R.append(el('div','c',t));e.sort((a,b)=>b[1]-a[1]).forEach(([p,q])=>R.append(el('div','p',p+' × '+q)))};
- sec('✓ Sirven (se suman al inventario)',pl.ok);sec('✗ Dañados (no se suman)',pl.mal);sec('Sin fila en INVENTARIO (súmalos a mano)',pl.sin);
+ sec('✓ Sirven (se suman al inventario)',pl.ok);sec('✗ Dañados (no se suman)',pl.mal);sec('≠ Producto incorrecto (no se suman)',pl.inc||{});sec('Sin fila en INVENTARIO (súmalos a mano)',pl.sin);
  if(pl.noenc.length)R.append(el('div','p','No están en SALIDA: '+pl.noenc.join(', ')));if(pl.dup.length)R.append(el('div','p','Ya estaban registradas (se saltaron): '+pl.dup.join(', ')))}
 const PDV=['Revisar caja de HER LOSS','Leer el Excel','Calcular qué sirve y qué viene dañado','Enviar a la computadora','Registrar en DEVOLUCIONES','Sumar al INVENTARIO lo que sirve','Guardar en el historial'];
 function pasosD(P){let K=document.getElementById('dvPasos');if(!K){K=el('div','card');K.id='dvPasos';$('msg').after(K)}K.innerHTML='';PDV.forEach((t,i)=>{const s=P[i]||{};const r=el('div','bar');r.append(el('div','c',(s.e==='ok'?'✓ ':s.e==='err'?'✕ ':s.e==='warn'?'! ':s.e==='run'?'… ':'○ ')+t));if(s.x){const d=el('div','p',s.x);d.style.cssText='white-space:pre-line;overflow-wrap:anywhere;margin:2px 0 0 26px';r.append(d)}K.append(r)})}
@@ -205,9 +209,9 @@ const saveH=()=>{try{localStorage.setItem('hist',JSON.stringify(H.slice(0,40)))}
 function guardarHist(){const f=new Date().toLocaleString('es-HN');const ix=EO?H.findIndex(h=>h.f===EO):-1;if(ix>=0)H[ix]={...H[ix],D:JSON.parse(JSON.stringify(D)),ed:f};else H.unshift({f,D:JSON.parse(JSON.stringify(D))});EO='';try{localStorage.removeItem('editOf')}catch(e){}saveH();draw()}
 window.addEventListener('nube',e=>{const k=e.detail||[];try{if(k.includes('devol')){D=JSON.parse(localStorage.getItem('devol')||'[]');draw()}if(k.includes('hist')){H=JSON.parse(localStorage.getItem('hist')||'[]');drawH()}if(k.includes('editOf')){EO=localStorage.getItem('editOf')||'';draw()}}catch(x){}});
 function drawH(){const W=$('hist');if(!W)return;W.innerHTML='';if(!H.length){W.append(el('p','p','Aún no hay lotes enviados'));return}
- H.forEach(h=>{let ok=0,bad=0;h.D.forEach(x=>{const q=qty(x.c),m=Math.min(x.m||0,q),k=Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k});
+ H.forEach(h=>{let ok=0,bad=0;h.D.forEach(x=>{const q=qty(x.c),m=x.w?q:Math.min(x.m||0,q),k=x.w?0:Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k});
   const d=el('div','dv'+(bad?' mal':''));d.append(el('div','c',h.f+(h.ed?' · editado '+h.ed:'')),el('div','p',h.D.length+' guías · '+ok+' sirven · '+bad+' dañados / sin caja'));
-  const det=el('div');det.style.display='none';h.D.forEach(x=>det.append(el('div','p',x.c+' · '+prod(x.c)+((x.m||x.k)?' · dañadas '+(x.m||0)+(x.k?', sin caja '+x.k:'')+(x.n?' ('+x.n+')':''):' · buena'))));
+  const det=el('div');det.style.display='none';h.D.forEach(x=>det.append(el('div','p',x.c+' · '+prod(x.c)+(x.w?' · producto incorrecto'+(x.wn?' (vino: '+x.wn+')':''):(x.m||x.k)?' · dañadas '+(x.m||0)+(x.k?', sin caja '+x.k:'')+(x.n?' ('+x.n+')':''):' · buena'))));
   const b=el('div','b');const v=el('button','','Ver guías');v.onclick=()=>{det.style.display=det.style.display==='none'?'block':'none'};
   let rt=0;const r=el('button','pri','Reabrir para editar');r.onclick=()=>{if(D.length&&EO!==h.f&&Date.now()-rt>4000){rt=Date.now();$('msg').textContent='Tienes un lote abierto sin enviar. Toca otra vez para reemplazarlo';window.scrollTo(0,0);return}
    D=JSON.parse(JSON.stringify(h.D)).map(x=>({...x,r:true}));EO=h.f;try{localStorage.setItem('editOf',EO)}catch(e){}save();$('msg').textContent='Lote del '+h.f+' abierto: corrige y toca ✓ Marcar todo lo demás como bueno para reenviar';window.scrollTo(0,0)};
