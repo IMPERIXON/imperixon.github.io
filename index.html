@@ -1,5 +1,39 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
+<html lang="es"><head><meta charset="utf-8"><script>/* 10/12: ntfy.sh -> Firebase Realtime Database. Todo lo que la app mandaba/leía de ntfy ahora va a Firebase (sin límite por IP). */
+(()=>{const FB='https://altamira-despachos-default-rtdb.firebaseio.com';const PA='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+const kT=ms=>{let s='';for(let i=0;i<8;i++){s=PA.charAt(ms%64)+s;ms=Math.floor(ms/64)}return s};
+const NF=window.fetch.bind(window),NE=window.EventSource;
+const isN=u=>typeof u==='string'&&u.indexOf('https://ntfy.sh/')===0;const AP='https://fb.adesp/a/';const isA=u=>typeof u==='string'&&u.indexOf(AP)===0;
+const sk=s=>{s=s==null?'':String(s);const m=s.match(/^(\d+)([smhd])$/);if(m)return{k:kT(Date.now()-(+m[1])*{s:1,m:60,h:3600,d:86400}[m[2]]*1000)};if(/^\d{9,11}$/.test(s))return{k:kT(+s*1000)};if(/^-[\w-]{19}$/.test(s))return{k:s,ex:1};if(s==='all')return{k:null};return{k:kT(Date.now()-3600e3)}};
+const q=k=>k?'?orderBy=%22%24key%22&startAt=%22'+encodeURIComponent(k)+'%22':'';
+const toN=(tp,k,r)=>{const o={id:k,time:Math.floor((+r.t||Date.now())/1000),event:'message',topic:tp,message:r.m!=null?String(r.m):''};if(r.a)o.attachment={name:r.a.n,size:r.a.s,url:AP+tp+'/'+r.a.r};return o};
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function poll(tps,since){const S=sk(since);const all=[];for(const tp of tps){const r=await NF(FB+'/s/'+tp+'/m.json'+q(S.k),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const o=(await r.json())||{};for(const k of Object.keys(o)){if(S.ex&&k<=S.k)continue;all.push(toN(tp,k,o[k]))}}all.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);return all}
+const hdr=(h,n)=>{if(!h)return null;if(typeof h.get==='function')return h.get(n);for(const k of Object.keys(h))if(k.toLowerCase()===n.toLowerCase())return h[k];return null};
+async function pub(tp,body,h){let bytes;if(body==null)bytes=new Uint8Array(0);else if(typeof body==='string')bytes=new TextEncoder().encode(body);else bytes=new Uint8Array(await new Response(body).arrayBuffer());
+ const fn=hdr(h,'Filename');let rec;
+ if(fn||bytes.length>4096){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,10);const r1=await NF(FB+'/s/'+tp+'/a/'+id+'.json',{method:'PUT',body:JSON.stringify(b64(bytes))});if(!r1.ok)return r1;rec={t:{'.sv':'timestamp'},a:{n:fn||'attachment.txt',s:bytes.length,r:id}}}
+ else rec={t:{'.sv':'timestamp'},m:new TextDecoder().decode(bytes)};
+ const r=await NF(FB+'/s/'+tp+'/m.json',{method:'POST',body:JSON.stringify(rec)});if(!r.ok)return r;const j=await r.json();
+ return new Response(JSON.stringify({id:j.name,time:Math.floor(Date.now()/1000),event:'message',topic:tp}),{status:200,headers:{'content-type':'application/json'}})}
+window.fetch=function(u,o){const url=typeof u==='string'?u:(u&&u.url)||'';
+ if(isA(url))return(async()=>{const p=url.slice(AP.length).split('/');const r=await NF(FB+'/s/'+p[0]+'/a/'+p[1]+'.json',{cache:'no-store'});if(!r.ok)return r;const s=await r.json();if(s==null)return new Response('',{status:404});return new Response(ub(s),{status:200})})();
+ if(isN(url))return(async()=>{const x=new URL(url);const parts=x.pathname.slice(1).split('/');const tps=parts[0].split(',');const m=String((o&&o.method)||'GET').toUpperCase();
+  if(parts[0]==='v1')return new Response('{"healthy":true}',{status:200});
+  if(m==='POST'||m==='PUT')return pub(tps[0],o&&o.body,o&&o.headers);
+  if(parts[1]==='json'){const L=await poll(tps,x.searchParams.get('since'));return new Response(L.map(z=>JSON.stringify(z)).join('\n')+(L.length?'\n':''),{status:200})}
+  return new Response('',{status:404})})();
+ return NF(u,o)};
+function FES(url){const x=new URL(url);const tps=x.pathname.slice(1).split('/')[0].split(',');const me=this;me.url=url;me.readyState=0;me.onopen=null;me.onmessage=null;me.onerror=null;const seen=new Set();const desde=kT(Date.now()-5000);const ess=[];const ls=[];
+ const emite=(tp,k,r)=>{if(!r||typeof r!=='object'||seen.has(tp+k))return;seen.add(tp+k);const ev={data:JSON.stringify(toN(tp,k,r))};try{me.onmessage&&me.onmessage(ev)}catch(e){}ls.forEach(f=>{try{f(ev)}catch(e){}})};
+ tps.forEach(tp=>{const es=new NE(FB+'/s/'+tp+'/m.json'+q(desde));ess.push(es);let ini=true;
+  es.addEventListener('put',e=>{try{const d=JSON.parse(e.data);if(d.path==='/'){const D=d.data||{};if(ini){ini=false;Object.keys(D).forEach(k=>seen.add(tp+k));return}Object.keys(D).sort().forEach(k=>emite(tp,k,D[k]));return}const ps=d.path.split('/');if(ps.length===2)emite(tp,ps[1],d.data)}catch(x){}});
+  es.addEventListener('patch',e=>{try{const d=JSON.parse(e.data);if(d.path==='/'&&d.data)Object.keys(d.data).sort().forEach(k=>emite(tp,k,d.data[k]))}catch(x){}});
+  es.onopen=()=>{if(me.readyState!==1){me.readyState=1;try{me.onopen&&me.onopen({})}catch(x){}}};
+  es.onerror=()=>{if(es.readyState===2&&me.readyState!==2){me.readyState=2;try{me.onerror&&me.onerror({})}catch(x){}}}});
+ me.close=()=>{ess.forEach(e=>{try{e.close()}catch(x){}});me.readyState=2};me.addEventListener=(t,f)=>{if(t==='message')ls.push(f)};me.removeEventListener=()=>{}}
+window.EventSource=function(u,o){return isN(String(u))?new FES(String(u)):new NE(u,o)};window.EventSource.CONNECTING=0;window.EventSource.OPEN=1;window.EventSource.CLOSED=2;window.ADPFB=FB})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Altamira Despachos</title>
 <style>
