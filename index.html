@@ -322,17 +322,50 @@ async function leeExcelMan(file){await ldXM();const wb=XLSX.read(await file.arra
   for(const r of rows){const h=r.map(v=>String(v).trim().toUpperCase());if(h[0]==='GUIA')continue;
    const t=String(r[0]||'').trim()?[String(r[0])]:r.map(String);for(const v of t){const f=findAll(fixO(v));if(f.length)f.forEach(c=>cods.push(c));else runs(v).forEach(x=>dud.push(x))}}}
  return validaMan([...new Set(cods)],dud)}
-function revisaManifiesto(list){const ov=el('div');ov.style.cssText='position:fixed;inset:0;z-index:80;background:#fff;overflow:auto;padding:14px 14px 0';const ya=new Set(D.map(x=>x.c));
- const nOk=list.filter(x=>x.ok).length,nYa=list.filter(x=>ya.has(x.c)).length;
- ov.append(el('div','c','Manifiesto: '+list.length+(list.length===1?' guía leída':' guías leídas')),el('p','p',nOk+' están en tus salidas'+(list.length-nOk?' · '+(list.length-nOk)+' no las encuentro (en naranja: revisa el número)':'')+(nYa?' · '+nYa+' ya estaban en la lista':'')+(list.sinIA?' · Leído sin IA: revisa con cuidado.':'')));
- const rows=[];list.slice().sort((a,b)=>(a.ok===b.ok?0:a.ok?1:-1)).forEach(x=>{const r=el('label');r.style.cssText='display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid #eee'+(x.ok?'':';background:#fff7ed');const c=el('input');c.type='checkbox';c.style.marginTop='3px';c.checked=x.ok&&!ya.has(x.c);
-  const t=el('div');t.append(el('b',null,x.c),el('div','p',(ya.has(x.c)?'Ya está en la lista · ':'')+(x.ok?((G[x.c]||(window.XLD&&XLD.sal&&XLD.sal[x.c])||[]).map(y=>y[0]+' ×'+y[1]).join(', ')||'En salidas'):'No está en las salidas: revisa el número')+(x.corr&&x.corr!==x.c?' · se leyó '+x.corr:'')));r.append(c,t);rows.push([c,x]);ov.append(r)});
- const man=el('input');man.placeholder='¿Falta alguna? Escribe el número aquí';man.style.cssText='width:100%;margin:10px 0';ov.append(man);
- const bb=el('div','b');bb.style.cssText='position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #eee';const ok=el('button','pri');const cn=el('button','sm','Cancelar');cn.onclick=()=>ov.remove();const xb=el('button','sm','Descargar Excel');xb.onclick=async()=>{xb.disabled=true;xb.textContent='Armando Excel…';try{const extra=findAll(man.value).filter(c=>!list.some(y=>y.c===c)).map(c=>({c,ok:false}));await excelMan(list.concat(extra))}catch(x){alert('No se pudo armar el Excel: '+x.message)}xb.disabled=false;xb.textContent='Descargar Excel'};
- const cnt=()=>{const n=rows.filter(([c])=>c.checked).length+findAll(man.value).length;ok.textContent='Agregar '+n+(n===1?' guía':' guías')+' a devoluciones'};rows.forEach(([c])=>c.onchange=cnt);man.oninput=cnt;cnt();
- ok.onclick=()=>{try{localStorage.removeItem(MANP)}catch(e){}let n=0;const cs=rows.filter(([c])=>c.checked).map(([,x])=>x.c).concat(findAll(man.value));for(const c of cs){if(D.some(x=>x.c===c))continue;D.push({c,m:0,k:0,t:Date.now()});n++}save();ov.remove();beep();
+function revisaManifiesto(list){if(!document.getElementById('rmvCss')){const y=document.createElement('style');y.id='rmvCss';y.textContent=`
+.rmv{position:fixed;inset:0;z-index:80;background:#f6f7f9;display:flex;flex-direction:column;font-size:14px}
+.rmv *{box-sizing:border-box}
+.rmv .hd{background:#fff;padding:14px 16px 10px;border-bottom:1px solid #eceef1}
+.rmv .tt{display:flex;justify-content:space-between;align-items:baseline}.rmv .tt b{font-size:17px}.rmv .tt span{color:#6b7280;font-size:13px}
+.rmv .ch{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
+.rmv .ch button{all:unset;cursor:pointer;padding:5px 11px;border-radius:999px;background:#f1f2f4;color:#374151;font-size:12.5px;white-space:nowrap}
+.rmv .ch button.on{background:#111827;color:#fff}
+.rmv .ls{flex:1;overflow:auto;padding:8px 12px}
+.rmv .rw{display:flex;align-items:center;gap:12px;background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:6px;border:1px solid #eceef1;cursor:pointer}
+.rmv .rw.no{border-left:3px solid #f59e0b}.rmv .rw.off{opacity:.45}
+.rmv .rw input{all:unset;flex:0 0 18px;width:18px;height:18px;border:1.5px solid #c5c9d0;border-radius:5px;display:grid;place-items:center;margin:0}
+.rmv .rw input:checked{background:#111827;border-color:#111827}
+.rmv .rw input:checked::after{content:'';width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.rmv .tx{flex:1;min-width:0}.rmv .g{font-weight:600;font-family:ui-monospace,Menlo,monospace;font-size:13.5px;letter-spacing:.2px}
+.rmv .d{color:#6b7280;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.rmv .rw.no .d{color:#b45309}
+.rmv .q{color:#6b7280;font-size:12px;flex:0 0 auto}
+.rmv .mn{width:100%;margin:6px 0 4px;padding:10px 12px;border:1px dashed #c5c9d0;border-radius:10px;background:#fff;font-size:13px}
+.rmv .ft{background:#fff;border-top:1px solid #eceef1;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.rmv .ft .ok{width:100%;padding:13px;border:0;border-radius:10px;background:#111827;color:#fff;font-weight:600;font-size:15px}
+.rmv .ft .ok:disabled{background:#9ca3af}
+.rmv .ft .sc{display:flex;gap:8px;margin-top:8px}.rmv .ft .sc button{flex:1;padding:10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;font-size:13.5px;color:#111827}
+`;document.head.append(y)}
+ const ya=new Set(D.map(x=>x.c));const pr=x=>(G[x.c]||(window.XLD&&XLD.sal&&XLD.sal[x.c])||[]);
+ const it=list.map(x=>({x,ya:ya.has(x.c),ck:x.ok&&!ya.has(x.c),p:pr(x)}));
+ it.sort((a,b)=>(a.x.ok-b.x.ok)||((a.p[0]||[''])[0]+'').localeCompare((b.p[0]||[''])[0]+'')||a.x.c.localeCompare(b.x.c));
+ const nOk=it.filter(i=>i.x.ok).length,nNo=it.length-nOk,nYa=it.filter(i=>i.ya).length;
+ const ov=el('div','rmv');const hd=el('div','hd');const tt=el('div','tt');tt.append(el('b',null,'Manifiesto'),el('span',null,it.length+(it.length===1?' guía':' guías')+(list.sinIA?' · sin IA':'')));hd.append(tt);
+ const ch=el('div','ch');let F='t';const fl=[['t','Todas '+it.length],['ok','Encontradas '+nOk]];if(nNo)fl.push(['no','Revisar '+nNo]);if(nYa)fl.push(['ya','Ya en lista '+nYa]);
+ const tg=el('button',null,'Marcar todas');ch.append(...fl.map(([k,t])=>{const b=el('button',k===F?'on':null,t);b.onclick=()=>{F=k;[...ch.children].forEach(z=>z.classList.remove('on'));b.classList.add('on');pinta()};return b}),tg);hd.append(ch);
+ const ls=el('div','ls');const man=el('input','mn');man.placeholder='¿Falta alguna? Escribe el número';
+ const ft=el('div','ft');const ok=el('button','ok');const sc=el('div','sc');const xb=el('button',null,'Descargar Excel');const cn=el('button',null,'Cancelar');sc.append(xb,cn);ft.append(ok,sc);
+ const vis=i=>F==='t'||(F==='ok'&&i.x.ok)||(F==='no'&&!i.x.ok)||(F==='ya'&&i.ya);
+ const cnt=()=>{const n=it.filter(i=>i.ck).length+findAll(man.value).filter(c=>!it.some(i=>i.x.c===c)).length;ok.textContent=n?'Agregar '+n+(n===1?' guía':' guías')+' a devoluciones':'Elige guías para agregar';ok.disabled=!n;const v=it.filter(vis);tg.textContent=v.length&&v.every(i=>i.ck)?'Quitar todas':'Marcar todas'};
+ function pinta(){ls.innerHTML='';it.filter(vis).forEach(i=>{const r=el('label','rw'+(i.x.ok?'':' no')+(i.ya?' off':''));const c=el('input');c.type='checkbox';c.checked=i.ck;c.onchange=()=>{i.ck=c.checked;cnt()};
+  const t=el('div','tx');const u=i.p.reduce((s,y)=>s+(+y[1]||0),0);
+  t.append(el('div','g',i.x.c),el('div','d',i.ya?'Ya está en devoluciones':i.x.ok?(i.p.map(y=>y[0]).join(', ')||'En salidas'):'No está en salidas'+(i.x.corr&&i.x.corr!==i.x.c?' · se leyó '+i.x.corr:'')+' · revisa el número'));
+  r.append(c,t);if(u)r.append(el('div','q','×'+u));ls.append(r)});ls.append(man);cnt()}
+ tg.onclick=()=>{const v=it.filter(vis);const on=!(v.length&&v.every(i=>i.ck));v.forEach(i=>i.ck=on);pinta()};
+ man.oninput=cnt;cn.onclick=()=>ov.remove();
+ xb.onclick=async()=>{xb.disabled=true;xb.textContent='Armando…';try{const extra=findAll(man.value).filter(c=>!list.some(y=>y.c===c)).map(c=>({c,ok:false}));await excelMan(list.concat(extra))}catch(x){alert('No se pudo armar el Excel: '+x.message)}xb.disabled=false;xb.textContent='Descargar Excel'};
+ ok.onclick=()=>{try{localStorage.removeItem(MANP)}catch(e){}let n=0;const cs=it.filter(i=>i.ck).map(i=>i.x.c).concat(findAll(man.value));for(const c of cs){if(D.some(x=>x.c===c))continue;D.push({c,m:0,k:0,t:Date.now()});n++}save();ov.remove();beep();
   $('msg').textContent='✓ Manifiesto cargado: '+n+(n===1?' guía agregada':' guías agregadas')+'. Ahora abre las bolsas y marca cuáles vienen buenas o dañadas.';try{window.actPub&&window.actPub('mf'+Date.now().toString(36),'Devoluciones: manifiesto cargado','ok',100,['✓ '+n+' guías agregadas a la lista'])}catch(e){}try{search()}catch(e){}};
- bb.append(ok,xb,cn);ov.append(bb);document.body.append(ov)}
+ ov.append(hd,ls,ft);document.body.append(ov);pinta()}
 $('fMan').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const m=$('msg');
  try{const L=await leeManifiesto(fs,t=>m.textContent=t);m.textContent='';if(!L.length){alert('No encontré números de guía en la foto.\n\nTómala más de cerca, derecha y con buena luz, que se vean bien los números. Si la hoja es larga, toma varias fotos por partes.');return}revisaManifiesto(L)}
  catch(x){m.textContent='No se pudo leer el manifiesto: '+x.message}};
