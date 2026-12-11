@@ -88,7 +88,7 @@ textarea{width:100%;min-height:100px;background:var(--panel);color:var(--ink);bo
 </div></section></div>
 <div class="wrap" id="pD" hidden>
 <h1>Escáner de devoluciones</h1>
-<button class="pri" id="open" style="width:100%;min-height:48px;font-size:15px">Escanear</button><div class="row" style="margin-top:8px"><label class="btn">Tomar foto<input type="file" accept="image/*" capture="environment" id="fFoto" hidden></label><label class="btn">Galería<input type="file" accept="image/*" multiple id="fGal" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn" style="flex:1 1 100%;font-weight:700">Manifiesto en papel (foto) · cargar todas las guías<input type="file" accept="image/*" multiple id="fMan" hidden></label></div><p class="p">Si el escáner no lee una guía, tómale foto o súbela de la galería: se lee sola y, si no se puede, te la muestro para que escribas el número.</p>
+<button class="pri" id="open" style="width:100%;min-height:48px;font-size:15px">Escanear</button><div class="row" style="margin-top:8px"><label class="btn">Tomar foto<input type="file" accept="image/*" capture="environment" id="fFoto" hidden></label><label class="btn">Galería<input type="file" accept="image/*" multiple id="fGal" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn" style="flex:1 1 100%;font-weight:700">Manifiesto en papel (foto) · cargar todas las guías<input type="file" accept="image/*" multiple id="fMan" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn" style="flex:1 1 100%;font-weight:700">Subir Excel de guías del manifiesto<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" id="fManX" hidden></label></div><p class="p">Si el escáner no lee una guía, tómale foto o súbela de la galería: se lee sola y, si no se puede, te la muestro para que escribas el número.</p>
 <p class="msg" id="msg"></p>
 <div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="Buscar guía" inputmode="text"><button id="qS" style="flex:0 0 auto;min-height:40px" aria-label="Escanear guía">Escanear</button></div>
 <div id="res"></div>
@@ -283,24 +283,42 @@ async function leeManifiesto(files,st){const cand=new Map();const ad=(c,src)=>{c
   const{c:cv,b64}=await fotoB64(f,2200);st(pre+'leyendo los números de guía…');const g=await gmGuias(b64);
   if(g){try{const o=JSON.parse(g.match(/\{[\s\S]*\}/)[0]);findAll((o.guias||[]).join(' ')).forEach(c=>ad(c,'ia'));(o.dudosas||[]).forEach(d=>dud.push(String(d)))}catch(e){findAll(g).forEach(c=>ad(c,'ia'))}}
   else{sinIA=true;st(pre+'leyendo los números sin IA (puede tardar)…');try{const w=await twP();const r=await w.recognize(cv);findAll(fixO(r.data.text)).forEach(c=>ad(c,'texto'));runs(r.data.text).forEach(x=>dud.push(x))}catch(e){}}}
- const K=new Set(conocidas().map(x=>x[0]));try{if(window.ADPx)window.ADPx.DES().forEach(o=>{const g=o.shipping&&o.shipping.shipmentNumber;if(g)K.add(g)})}catch(e){}
- const out=[];for(const x of cand.values()){if(K.has(x.c)){out.push({c:x.c,ok:true});continue}const e=empata(runs(x.c));const b=e[0];if(b&&b[1]>=7&&(!e[1]||e[1][1]<b[1]))out.push({c:b[0],ok:true,corr:x.c});else out.push({c:x.c,ok:false})}
+ const res=validaMan([...cand.keys()],dud);res.sinIA=sinIA;return res}
+function validaMan(cods,dud){const K=new Set(conocidas().map(x=>x[0]));try{if(window.ADPx)window.ADPx.DES().forEach(o=>{const g=o.shipping&&o.shipping.shipmentNumber;if(g)K.add(g)})}catch(e){}
+ const out=[];for(const x of cods.map(c=>({c}))){if(K.has(x.c)){out.push({c:x.c,ok:true});continue}const e=empata(runs(x.c));const b=e[0];if(b&&b[1]>=7&&(!e[1]||e[1][1]<b[1]))out.push({c:b[0],ok:true,corr:x.c});else out.push({c:x.c,ok:false})}
  for(const d of dud){const e=empata(runs(d));if(e[0]&&e[0][1]>=7&&(!e[1]||e[1][1]<e[0][1])&&!out.some(y=>y.c===e[0][0]))out.push({c:e[0][0],ok:true,corr:d})}
- const vis=new Set();const res=out.filter(y=>!vis.has(y.c)&&vis.add(y.c));res.sinIA=sinIA;return res}
+ const vis=new Set();return out.filter(y=>!vis.has(y.c)&&vis.add(y.c))}
+const ldXM=()=>window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>ko(new Error('no se pudo cargar el lector de Excel (revisa internet)'));document.head.append(s)});
+const prodMan=x=>x.ok?((G[x.c]||(window.XLD&&XLD.sal&&XLD.sal[x.c])||[]).map(y=>y[0]+' x'+y[1]).join(', ')):'';
+async function excelMan(list){await ldXM();const ya=new Set(D.map(x=>x.c));const f=[['GUIA','ESTADO','PRODUCTOS','LEIDO COMO']];
+ list.forEach(x=>f.push([x.c,x.ok?(ya.has(x.c)?'YA EN DEVOLUCIONES':'ENCONTRADA'):'REVISAR NUMERO',prodMan(x),x.corr&&x.corr!==x.c?x.corr:'']));
+ const ws=XLSX.utils.aoa_to_sheet(f);ws['!cols']=[{wch:22},{wch:20},{wch:50},{wch:22}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'GUIAS');
+ const d=new Date(),p=n=>String(n).padStart(2,'0');const nom='Manifiesto_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.xlsx';
+ const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ try{const fl=new File([blob],nom,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[fl]})&&confirm('¿Compartir el Excel (WhatsApp, Drive…)?\n\nCancelar = solo descargarlo.')){await navigator.share({files:[fl],title:nom});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+async function leeExcelMan(file){await ldXM();const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const cods=[],dud=[];
+ for(const n of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
+  for(const r of rows){const h=r.map(v=>String(v).trim().toUpperCase());if(h[0]==='GUIA')continue;
+   const t=String(r[0]||'').trim()?[String(r[0])]:r.map(String);for(const v of t){const f=findAll(fixO(v));if(f.length)f.forEach(c=>cods.push(c));else runs(v).forEach(x=>dud.push(x))}}}
+ return validaMan([...new Set(cods)],dud)}
 function revisaManifiesto(list){const ov=el('div');ov.style.cssText='position:fixed;inset:0;z-index:80;background:#fff;overflow:auto;padding:14px 14px 0';const ya=new Set(D.map(x=>x.c));
  const nOk=list.filter(x=>x.ok).length,nYa=list.filter(x=>ya.has(x.c)).length;
  ov.append(el('div','c','Manifiesto: '+list.length+(list.length===1?' guía leída':' guías leídas')),el('p','p',nOk+' están en tus salidas'+(list.length-nOk?' · '+(list.length-nOk)+' no las encuentro (en naranja: revisa el número)':'')+(nYa?' · '+nYa+' ya estaban en la lista':'')+(list.sinIA?' · Leído sin IA: revisa con cuidado.':'')));
  const rows=[];list.slice().sort((a,b)=>(a.ok===b.ok?0:a.ok?1:-1)).forEach(x=>{const r=el('label');r.style.cssText='display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid #eee'+(x.ok?'':';background:#fff7ed');const c=el('input');c.type='checkbox';c.style.marginTop='3px';c.checked=x.ok&&!ya.has(x.c);
   const t=el('div');t.append(el('b',null,x.c),el('div','p',(ya.has(x.c)?'Ya está en la lista · ':'')+(x.ok?((G[x.c]||(window.XLD&&XLD.sal&&XLD.sal[x.c])||[]).map(y=>y[0]+' ×'+y[1]).join(', ')||'En salidas'):'No está en las salidas: revisa el número')+(x.corr&&x.corr!==x.c?' · se leyó '+x.corr:'')));r.append(c,t);rows.push([c,x]);ov.append(r)});
  const man=el('input');man.placeholder='¿Falta alguna? Escribe el número aquí';man.style.cssText='width:100%;margin:10px 0';ov.append(man);
- const bb=el('div','b');bb.style.cssText='position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #eee';const ok=el('button','pri');const cn=el('button','sm','Cancelar');cn.onclick=()=>ov.remove();
+ const bb=el('div','b');bb.style.cssText='position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #eee';const ok=el('button','pri');const cn=el('button','sm','Cancelar');cn.onclick=()=>ov.remove();const xb=el('button','sm','Descargar Excel');xb.onclick=async()=>{xb.disabled=true;xb.textContent='Armando Excel…';try{const extra=findAll(man.value).filter(c=>!list.some(y=>y.c===c)).map(c=>({c,ok:false}));await excelMan(list.concat(extra))}catch(x){alert('No se pudo armar el Excel: '+x.message)}xb.disabled=false;xb.textContent='Descargar Excel'};
  const cnt=()=>{const n=rows.filter(([c])=>c.checked).length+findAll(man.value).length;ok.textContent='Agregar '+n+(n===1?' guía':' guías')+' a devoluciones'};rows.forEach(([c])=>c.onchange=cnt);man.oninput=cnt;cnt();
  ok.onclick=()=>{let n=0;const cs=rows.filter(([c])=>c.checked).map(([,x])=>x.c).concat(findAll(man.value));for(const c of cs){if(D.some(x=>x.c===c))continue;D.push({c,m:0,k:0,t:Date.now()});n++}save();ov.remove();beep();
   $('msg').textContent='✓ Manifiesto cargado: '+n+(n===1?' guía agregada':' guías agregadas')+'. Ahora abre las bolsas y marca cuáles vienen buenas o dañadas.';try{window.actPub&&window.actPub('mf'+Date.now().toString(36),'Devoluciones: manifiesto cargado','ok',100,['✓ '+n+' guías agregadas a la lista'])}catch(e){}try{search()}catch(e){}};
- bb.append(ok,cn);ov.append(bb);document.body.append(ov)}
+ bb.append(ok,xb,cn);ov.append(bb);document.body.append(ov)}
 $('fMan').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const m=$('msg');
  try{const L=await leeManifiesto(fs,t=>m.textContent=t);m.textContent='';if(!L.length){alert('No encontré números de guía en la foto.\n\nTómala más de cerca, derecha y con buena luz, que se vean bien los números. Si la hoja es larga, toma varias fotos por partes.');return}revisaManifiesto(L)}
  catch(x){m.textContent='No se pudo leer el manifiesto: '+x.message}};
+$('fManX').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('msg');m.textContent='Leyendo el Excel…';
+ try{const L=await leeExcelMan(f);m.textContent='';if(!L.length){alert('No encontré números de guía en el Excel.\n\nPon una guía por fila en la primera columna (columna GUIA).');return}revisaManifiesto(L)}
+ catch(x){m.textContent='No se pudo leer el Excel: '+x.message}};
 $('fFoto').onchange=e=>{fotos([...e.target.files]);e.target.value=''};$('fGal').onchange=e=>{fotos([...e.target.files]);e.target.value=''};
 fetch('/datos.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(!d.gx)return;const[pp,gg]=d.gx.split('##');const P=pp.split('|');(gg||'').split(';').filter(Boolean).forEach(l=>{const[k,v]=l.split(':');G[k]=v.split(',').map(z=>{const[i,q]=z.split('x');return[P[+i],+q]})});draw()}).catch(()=>{});
 /* cámara */
