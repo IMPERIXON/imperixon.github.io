@@ -95,12 +95,12 @@ textarea{width:100%;min-height:100px;background:var(--panel);color:var(--ink);bo
 <div class="kp"><div><b id="kT">0</b>guías</div><div><b id="kO">0</b>sirven</div><div><b id="kB">0</b>dañados / sin caja</div></div>
 <button class="pri" id="all" style="width:100%">✓ Marcar todo lo demás como bueno</button>
 <p class="p" id="pend"></p>
+<h2>Historial de lotes</h2><p class="p">Toca «Reabrir para editar», corrige y vuelve a tocar ✓ Marcar todo lo demás como bueno: se reenvía como corrección.</p><div class="row" style="margin:6px 0 10px"><button class="sm" id="hXA">Excel de la lista actual</button><button class="sm" id="hXT">Excel de todo el historial</button></div><div id="hist"></div>
 <h2>Registrar</h2>
 <p class="p">Al tocar <b>✓ Marcar todo lo demás como bueno</b> el lote se registra solo en el Excel (DEVOLUCIONES e INVENTARIO) y aquí ves qué sirve y qué viene dañado. Copiar lote queda de respaldo.</p>
 <div class="row"><button class="pri" id="copy">Copiar lote</button><button id="share">Compartir</button><button id="clear">Vaciar lote</button></div>
 <textarea id="out" readonly></textarea>
 <h2>Guías escaneadas</h2><div id="list"></div>
-<h2>Historial de lotes</h2><p class="p">Toca «Reabrir para editar», corrige y vuelve a tocar ✓ Marcar todo lo demás como bueno: se reenvía como corrección.</p><div class="row" style="margin:6px 0 10px"><button class="sm" id="hXA">Excel de la lista actual</button><button class="sm" id="hXT">Excel de todo el historial</button></div><div id="hist"></div>
 </div>
 <div id="sc"><video id="v" playsinline muted></video><div class="cnt" id="cnt">Escaneado: 0</div>
 <div class="side"><label>Continuo <input type="checkbox" id="cont" checked style="width:auto;min-height:0"></label><label>Sonido <input type="checkbox" id="snd" checked style="width:auto;min-height:0"></label></div>
@@ -1339,7 +1339,7 @@ if(UID){const st=document.createElement('style');st.textContent='body.uCol #oX,b
  uOv('Verificando tu acceso…');uCheck(true);setInterval(()=>uCheck(false),300000);new MutationObserver(()=>{clearTimeout(window._roT);window._roT=setTimeout(roFix,150)}).observe(document.body,{subtree:true,childList:true})}
 else uPanel();
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 14:15';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 14:25';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=5000,psT=0;
