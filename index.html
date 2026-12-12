@@ -122,9 +122,10 @@ let ac=null;const beep=()=>{if(!$('snd').checked)return;try{ac=ac||new AudioCont
 const add=raw=>{const f=findAll(raw);let n=0,r=0;for(const c of f){if(D.some(x=>x.c===c)){r++;continue}D.push({c,m:0,k:0,t:Date.now()});n++}if(n)save();return {n,r,f}};
 const set=(c,p)=>{D=D.map(x=>x.c===c?{...x,...p}:x);save();search()};
 /* 12/12: problemas por producto (aprende de lo que se va anotando) */
-const PROB_BASE={n:['Quebrado','Roto','Líquido derramado','Incompleto','Producto salido','Tapa abierta o floja','Sello roto','Caja aplastada','Etiqueta dañada','Vencido'],wn:['De otra tienda','Otro producto nuestro','Vacío']};
+const PROB_BASE={n:['Envase fracturado','Derrame de contenido','Contenido incompleto','Fuga de contenido','Cierre o tapa defectuosa','Sello de seguridad violado','Empaque exterior deformado','Etiquetado deteriorado','Producto con fecha de vencimiento expirada'],wn:['Producto de otro proveedor','Producto propio no correspondiente','Empaque sin contenido']};
+const PROB_ALIAS={'quebrado':'Envase fracturado','quebrada':'Envase fracturado','roto':'Envase fracturado','rota':'Envase fracturado','bote quebrado':'Envase fracturado','envase roto':'Envase fracturado','liquido derramado':'Derrame de contenido','derramado':'Derrame de contenido','incompleto':'Contenido incompleto','incompleta':'Contenido incompleto','ambos incompletos':'Contenido incompleto','producto salido':'Fuga de contenido','salido':'Fuga de contenido','tapa abierta o floja':'Cierre o tapa defectuosa','tapa abierta':'Cierre o tapa defectuosa','tapa floja':'Cierre o tapa defectuosa','sello roto':'Sello de seguridad violado','caja aplastada':'Empaque exterior deformado','caja danada':'Empaque exterior deformado','etiqueta danada':'Etiquetado deteriorado','vencido':'Producto con fecha de vencimiento expirada','de otra tienda':'Producto de otro proveedor','otra tienda':'Producto de otro proveedor','otro producto nuestro':'Producto propio no correspondiente','vacio':'Empaque sin contenido','abollado':'Envase deformado por impacto','bote abollado':'Envase deformado por impacto','golpeado':'Envase deformado por impacto','bote golpeado':'Envase deformado por impacto'};
 const prodsDe=c=>(G[c]||(window.XLD&&XLD.sal&&XLD.sal[c])||[]).map(y=>String(y[0]));
-const capP=t=>{t=String(t||'').trim().replace(/\s+/g,' ').replace(/^\d+\s+/,'');return t?t[0].toUpperCase()+t.slice(1):''};
+const capP=t=>{t=String(t||'').trim().replace(/\s+/g,' ').replace(/^\d+\s+/,'');if(!t)return '';const k=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.!]+$/,'');return PROB_ALIAS[k]||(t[0].toUpperCase()+t.slice(1))};
 function probsDe(c,campo){const K=s=>String(s).toLowerCase();const ps=prodsDe(c),pk=new Set(ps.map(K));const mio=new Map(),otros=new Map();
  const mete=(m,t)=>{t=capP(t);if(!t)return;const k=t.toLowerCase();const z=m.get(k)||{t,n:0};z.n++;m.set(k,z)};
  D.concat(...H.map(h=>h.D)).forEach(x=>{const v=x[campo];if(!v||x.c===undefined)return;const xp=prodsDe(x.c).map(K);if(xp.some(p=>pk.has(p)))mete(mio,v);else mete(otros,v)});
@@ -135,7 +136,7 @@ function probsDe(c,campo){const K=s=>String(s).toLowerCase();const ps=prodsDe(c)
 function guardaProb(c,campo,t){t=capP(t);if(!t)return;let PP={};try{PP=JSON.parse(localStorage.getItem('probProd')||'{}')}catch(e){}let ch=false;
  prodsDe(c).forEach(p=>{const k=campo+'|'+p.toLowerCase();const L=PP[k]||[];if(!L.some(u=>u.toLowerCase()===t.toLowerCase())){L.push(t);PP[k]=L;ch=true}});if(ch)try{localStorage.setItem('probProd',JSON.stringify(PP))}catch(e){}}
 function chipsProb(c,campo,inp){const{pro,gen,ps}=probsDe(c,campo);const w=el('div');w.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
- const ch=t=>{const b=el('button',null,t);b.type='button';const sel=()=>inp.value.trim().toLowerCase()===t.toLowerCase();b._p=()=>{const s=sel();b.style.cssText='padding:6px 11px;border-radius:999px;font-size:13px;min-height:0;margin:0;border:1px solid '+(s?'#111827':'#d1d5db')+';background:'+(s?'#111827':'#fff')+';color:'+(s?'#fff':'#111827')};b._p();
+ const ch=t=>{const b=el('button',null,t);b.type='button';const sel=()=>capP(inp.value).toLowerCase()===t.toLowerCase();b._p=()=>{const s=sel();b.style.cssText='padding:6px 11px;border-radius:999px;font-size:13px;min-height:0;margin:0;border:1px solid '+(s?'#111827':'#d1d5db')+';background:'+(s?'#111827':'#fff')+';color:'+(s?'#fff':'#111827')};b._p();
   b.onclick=()=>{inp.value=sel()?'':t;[...w.children].forEach(z=>z._p&&z._p())};return b};
  const tit=t=>{const l=el('div','p',t);l.style.cssText='width:100%;margin:2px 0 0;font-size:12px';return l};
  if(pro.length){w.append(tit((campo==='n'?'Problemas de ':'Lo que ha venido en ')+(ps[0]||'este producto')+':'));pro.forEach(t=>w.append(ch(t)))}
@@ -241,7 +242,7 @@ window.xlsxBaja=async(nombre,hojas)=>{await ldXM();const wb=XLSX.utils.book_new(
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
 function filasDev(lotes){const X=window.XLD;const g=[['LOTE (FECHA)','GUIA','PRODUCTO','CANTIDAD','ESTADO','DAÑADAS','SIN CAJA','NOTA','PRODUCTO QUE VINO','CANCELADA','EN DEVOLUCIONES DEL EXCEL']];const r={};
  lotes.forEach(([fe,L])=>L.forEach(x=>{const its=(G[x.c]||(X&&X.sal&&X.sal[x.c])||[]);const est=x.w?'PRODUCTO INCORRECTO':(x.m||x.k)?((x.m?'DAÑADA':'')+(x.k?(x.m?' + ':'')+'SIN CAJA':'')):((x.r||x.ok||fe!=='lista actual')?'BUENA':'SIN REVISAR');const cx=cxDev(x.c);const cxt=cx==='drop'?'POR DROP':cx?'POR NOSOTROS':'';const dv=X&&X.dev&&X.dev.has(x.c)?'SI':'NO';
-  (its.length?its:[['(no está en salidas)',0]]).forEach(([p,q],i)=>{g.push([fe,x.c,p,q,est,i?'':(x.m||0),i?'':(x.k||0),i?'':(x.n||''),i?'':(x.wn||''),cxt,dv]);const z=r[p]||(r[p]={u:0,g:0,m:0});z.u+=q;z.g++;if(!i)z.m+=Math.min(x.w?q:(x.m||0)+(x.k||0),q)})}));
+  (its.length?its:[['(no está en salidas)',0]]).forEach(([p,q],i)=>{g.push([fe,x.c,p,q,est,i?'':(x.m||0),i?'':(x.k||0),i?'':capP(x.n||''),i?'':capP(x.wn||''),cxt,dv]);const z=r[p]||(r[p]={u:0,g:0,m:0});z.u+=q;z.g++;if(!i)z.m+=Math.min(x.w?q:(x.m||0)+(x.k||0),q)})}));
  return[['GUIAS',g],['POR PRODUCTO',[['PRODUCTO','GUIAS','UNIDADES','DAÑADAS / SIN CAJA / INCORRECTO','SIRVEN']].concat(Object.entries(r).sort((a,b)=>b[1].u-a[1].u).map(([p,z])=>[p,z.g,z.u,z.m,z.u-z.m]))]]}
 function drawH(){const W=$('hist');if(!W)return;W.innerHTML='';if(!H.length){W.append(el('p','p','Aún no hay lotes enviados'));return}
  H.forEach(h=>{let ok=0,bad=0;h.D.forEach(x=>{const q=qty(x.c),m=x.w?q:Math.min(x.m||0,q),k=x.w?0:Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k});
@@ -1335,7 +1336,7 @@ if(UID){const st=document.createElement('style');st.textContent='body.uCol #oX,b
  uOv('Verificando tu acceso…');uCheck(true);setInterval(()=>uCheck(false),300000);new MutationObserver(()=>{clearTimeout(window._roT);window._roT=setTimeout(roFix,150)}).observe(document.body,{subtree:true,childList:true})}
 else uPanel();
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 13:40';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 13:55';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=5000,psT=0;
