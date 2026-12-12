@@ -121,6 +121,26 @@ const herQ=c=>(G[c]||[]).filter(y=>/her\s*loss/i.test(y[0])).reduce((a,y)=>a+(+y
 let ac=null;const beep=()=>{if(!$('snd').checked)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=1600;g.gain.value=.2;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.1)}catch(e){}};
 const add=raw=>{const f=findAll(raw);let n=0,r=0;for(const c of f){if(D.some(x=>x.c===c)){r++;continue}D.push({c,m:0,k:0,t:Date.now()});n++}if(n)save();return {n,r,f}};
 const set=(c,p)=>{D=D.map(x=>x.c===c?{...x,...p}:x);save();search()};
+/* 12/12: problemas por producto (aprende de lo que se va anotando) */
+const PROB_BASE={n:['Quebrado','Roto','Líquido derramado','Incompleto','Producto salido','Tapa abierta o floja','Sello roto','Caja aplastada','Etiqueta dañada','Vencido'],wn:['De otra tienda','Otro producto nuestro','Vacío']};
+const prodsDe=c=>(G[c]||(window.XLD&&XLD.sal&&XLD.sal[c])||[]).map(y=>String(y[0]));
+const capP=t=>{t=String(t||'').trim().replace(/\s+/g,' ').replace(/^\d+\s+/,'');return t?t[0].toUpperCase()+t.slice(1):''};
+function probsDe(c,campo){const K=s=>String(s).toLowerCase();const ps=prodsDe(c),pk=new Set(ps.map(K));const mio=new Map(),otros=new Map();
+ const mete=(m,t)=>{t=capP(t);if(!t)return;const k=t.toLowerCase();const z=m.get(k)||{t,n:0};z.n++;m.set(k,z)};
+ D.concat(...H.map(h=>h.D)).forEach(x=>{const v=x[campo];if(!v||x.c===undefined)return;const xp=prodsDe(x.c).map(K);if(xp.some(p=>pk.has(p)))mete(mio,v);else mete(otros,v)});
+ let PP={};try{PP=JSON.parse(localStorage.getItem('probProd')||'{}')}catch(e){}ps.forEach(p=>(PP[campo+'|'+K(p)]||[]).forEach(t=>{if(!mio.has(t.toLowerCase()))mio.set(t.toLowerCase(),{t,n:0})}));
+ const pro=[...mio.values()].sort((a,b)=>b.n-a.n).map(z=>z.t);const vis=new Set(pro.map(K));
+ const gen=[...otros.values()].sort((a,b)=>b.n-a.n).map(z=>z.t).concat(PROB_BASE[campo]).filter(t=>{const k=K(t);if(vis.has(k))return false;vis.add(k);return true}).slice(0,10);
+ return{pro,gen,ps}}
+function guardaProb(c,campo,t){t=capP(t);if(!t)return;let PP={};try{PP=JSON.parse(localStorage.getItem('probProd')||'{}')}catch(e){}let ch=false;
+ prodsDe(c).forEach(p=>{const k=campo+'|'+p.toLowerCase();const L=PP[k]||[];if(!L.some(u=>u.toLowerCase()===t.toLowerCase())){L.push(t);PP[k]=L;ch=true}});if(ch)try{localStorage.setItem('probProd',JSON.stringify(PP))}catch(e){}}
+function chipsProb(c,campo,inp){const{pro,gen,ps}=probsDe(c,campo);const w=el('div');w.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
+ const ch=t=>{const b=el('button',null,t);b.type='button';const sel=()=>inp.value.trim().toLowerCase()===t.toLowerCase();b._p=()=>{const s=sel();b.style.cssText='padding:6px 11px;border-radius:999px;font-size:13px;min-height:0;margin:0;border:1px solid '+(s?'#111827':'#d1d5db')+';background:'+(s?'#111827':'#fff')+';color:'+(s?'#fff':'#111827')};b._p();
+  b.onclick=()=>{inp.value=sel()?'':t;[...w.children].forEach(z=>z._p&&z._p())};return b};
+ const tit=t=>{const l=el('div','p',t);l.style.cssText='width:100%;margin:2px 0 0;font-size:12px';return l};
+ if(pro.length){w.append(tit((campo==='n'?'Problemas de ':'Lo que ha venido en ')+(ps[0]||'este producto')+':'));pro.forEach(t=>w.append(ch(t)))}
+ if(gen.length){w.append(tit(pro.length?'Otros:':(campo==='n'?'Elige el problema o escríbelo abajo:':'Elige o escribe qué vino:')));gen.forEach(t=>w.append(ch(t)))}
+ inp.addEventListener('input',()=>[...w.children].forEach(z=>z._p&&z._p()));return w}
 function card(x,inL){const q=qty(x.c),m=Math.min(x.m||0,q),hu=Math.max(0,Math.min(herQ(x.c),q-m)),k=Math.min(x.k||0,hu);
   const d=el('div','dv'+(x.w||m>=q?' mal':(!x.r&&!m&&!k?' pen':'')));d.append(el('div','c',x.c+(inL?(x.w?(x.ok?' · producto incorrecto ✓':' · producto incorrecto · falta guardar'):(m||k)?(x.ok?' · ✓ guardada':' · falta guardar'):x.r?' · ✓ buena':' · sin revisar'):'')),el('div','p',prod(x.c)));
   {const cw=cxDev(x.c);if(cw){const w=el('div','p',cw==='drop'?'⚠ Cancelada por Drop después de despacharla · se registra normal y regresa al inventario':'⚠ Cancelada antes por nosotros (ya regresó al inventario) · no se vuelve a sumar');w.style.cssText='color:var(--stop);font-weight:600';d.append(w)}}
@@ -129,13 +149,13 @@ function card(x,inL){const q=qty(x.c),m=Math.min(x.m||0,q),hu=Math.max(0,Math.mi
   else{const bm=el('button',m?'on':'',m?'Dañado ✓':'Dañado');bm.onclick=()=>set(x.c,{m:m?0:1,ok:false,r:true});b.append(bm)}
   const bw=el('button',x.w?'on':'',x.w?'Producto incorrecto ✓':'Producto incorrecto');bw.onclick=()=>set(x.c,x.w?{w:0,wn:'',ok:false}:{w:1,m:0,k:0,ok:false,r:true,kc:true});
   const bx=el('button','','Quitar');bx.onclick=()=>{D=D.filter(y=>y.c!==x.c);save();search()};b.append(bw,bx);d.append(b);
-  if(x.w){if(b.firstChild!==bw)[...b.children].forEach(z=>{if(z!==bw&&z!==bx)z.remove()});const wn=el('input');wn.placeholder='¿Qué producto vino? (opcional)';wn.value=x.wn||'';wn.style.marginTop='8px';d.append(wn);
-   const g=el('button',x.ok?'on':'pri',x.ok?'✓ Guardada':'Guardar');g.style.cssText='width:100%;margin-top:8px';g.onclick=()=>{set(x.c,{wn:wn.value.slice(0,120),ok:true,r:true});$('q').value='';$('res').innerHTML='';$('msg').textContent='✓ '+x.c+' guardada como producto incorrecto'};d.append(g);return d}
+  if(x.w){if(b.firstChild!==bw)[...b.children].forEach(z=>{if(z!==bw&&z!==bx)z.remove()});const wn=el('input');wn.placeholder='¿No está? Escribe qué vino';wn.value=x.wn||'';wn.style.marginTop='8px';d.append(chipsProb(x.c,'wn',wn),wn);
+   const g=el('button',x.ok?'on':'pri',x.ok?'✓ Guardada':'Guardar');g.style.cssText='width:100%;margin-top:8px';g.onclick=()=>{guardaProb(x.c,'wn',wn.value);set(x.c,{wn:capP(wn.value).slice(0,120),ok:true,r:true});$('q').value='';$('res').innerHTML='';$('msg').textContent='✓ '+x.c+' guardada como producto incorrecto'};d.append(g);return d}
   if(hu>0){const bb=el('div','b');const l=el('span','p','HER LOSS: ¿caja bien?');l.style.color='var(--amb)';bb.append(l);
     if(hu>1){const km=el('button','','−');km.onclick=()=>set(x.c,{k:Math.max(0,k-1),kc:true,ok:false});const kp=el('button','','+');kp.onclick=()=>set(x.c,{k:Math.min(hu,k+1),kc:true,ok:false});bb.append(el('span','p','Sin caja: '+k+' de '+hu),km,kp)}
     else{const kb=el('button',x.kc&&!k?'on':'','Caja bien');kb.onclick=()=>set(x.c,{k:0,kc:true});const kd=el('button',k?'on':'','Caja dañada');kd.onclick=()=>set(x.c,{k:1,kc:true,ok:false});bb.append(kb,kd)}d.append(bb)}
-  let n=null;if(m>0){n=el('input');n.placeholder='¿Qué viene malo?';n.value=x.n||'';n.style.marginTop='8px';d.append(n)}
-  if(m>0||k>0){const g=el('button',x.ok?'on':'pri',x.ok?'✓ Guardada':'Guardar');g.style.cssText='width:100%;margin-top:8px';g.onclick=()=>{set(x.c,{n:n?n.value.slice(0,120):'',ok:true,r:true,kc:true});$('q').value='';$('res').innerHTML='';$('msg').textContent='✓ '+x.c+' guardada'};d.append(g)}
+  let n=null;if(m>0){n=el('input');n.placeholder='¿No está el problema? Escríbelo aquí';n.value=x.n||'';n.style.marginTop='8px';d.append(chipsProb(x.c,'n',n),n)}
+  if(m>0||k>0){const g=el('button',x.ok?'on':'pri',x.ok?'✓ Guardada':'Guardar');g.style.cssText='width:100%;margin-top:8px';g.onclick=()=>{if(n)guardaProb(x.c,'n',n.value);set(x.c,{n:n?capP(n.value).slice(0,120):'',ok:true,r:true,kc:true});$('q').value='';$('res').innerHTML='';$('msg').textContent='✓ '+x.c+' guardada'};d.append(g)}
   return d}
 function search(){const raw=$('q').value.toUpperCase().trim();const R=$('res');R.innerHTML='';const full=findAll(raw);const q=raw.replace(/[^0-9A-Z]/g,'');if(!full.length&&q.length<3)return;
   const key=c=>c.replace(/-1$/,'').replace(/[^0-9A-Z]/g,'');const mt=c=>full.length?full.includes(c):key(c).endsWith(q);const ml=c=>key(c).includes(q);
@@ -1315,7 +1335,7 @@ if(UID){const st=document.createElement('style');st.textContent='body.uCol #oX,b
  uOv('Verificando tu acceso…');uCheck(true);setInterval(()=>uCheck(false),300000);new MutationObserver(()=>{clearTimeout(window._roT);window._roT=setTimeout(roFix,150)}).observe(document.body,{subtree:true,childList:true})}
 else uPanel();
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 13:20';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 13:40';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=5000,psT=0;
@@ -1728,7 +1748,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    Cada dispositivo publica una copia cifrada (AES-GCM, clave derivada del código de impresora) en ntfy
    (tema <canal>-sync). Los demás la reciben, la mezclan por fecha de cada dato y la guardan.
    La computadora guarda la última copia y la vuelve a publicar cada 2 h para que nunca se pierda. */
-(()=>{const SK={ghTok:'v',gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'l',editOf:'v',hist:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
+(()=>{const SK={ghTok:'v',gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',prodEnv:'s',canceladasApp:'l',devol:'l',editOf:'v',hist:'v',probProd:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
  const RECARGA=new Set(['devol','hist','editOf','rolloPC']);
  const hs=s=>{s=s==null?'∅':String(s);let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h.toString(36)+':'+s.length};
  const vacio=r=>r==null||r===''||r==='[]'||r==='{}'||r==='null'||r==='""';
