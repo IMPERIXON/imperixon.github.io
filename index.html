@@ -1039,7 +1039,7 @@ function resPrep(){const S=pGet(PFE||PF());let T=0,V=0;const f=PL.map(b=>{const 
 const pGet=f=>{const x=LS.get('prepSal_'+f,null)||{};x.g=x.g||{};x.ent=x.ent||{};x.fuera=x.fuera||[];x.rep=x.rep||{};x.man=x.man||{};x.mans=x.mans||[];x.ver=x.ver||[];return x};const pSet=(f,x)=>LS.set('prepSal_'+f,x);
 const LOTC=new Map();let PL=[],PIDX=new Map(),PFE=null,PT=0;
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
- await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', ')})),gs:[]})}));
+ await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,lab:o.labelUrl||'',u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', ')})),gs:[]})}));
  PL=ls.filter(b=>LOTC.has(b.id));PIDX=new Map();PL.forEach(b=>LOTC.get(b.id).all.forEach(g=>PIDX.set(g.k,{b,g})));PT=Date.now();refrescaCx()}
 function refrescaCx(){const cx=new Set(LS.get('canceladasApp',[]).map(x=>x.id));ALL.concat(DES).forEach(o=>{if(String(oi(o).status)==='cancelled'||cxDrop(o))cx.add(o.id)});PL.forEach(b=>{const L=LOTC.get(b.id);L.gs=L.all.filter(g=>!cx.has(g.id));L.cx=L.all.filter(g=>cx.has(g.id))});return cx}
 async function prepScan(raw){const f=PFE;const S=pGet(f);let k=gk(raw);const CXs=refrescaCx();
@@ -1054,16 +1054,23 @@ async function prepScan(raw){const f=PFE;const S=pGet(f);let k=gk(raw);const CXs
  S.g[k]={l:b.id,t:Date.now(),u:UNOM};pSet(f,S);psPub({a:'g',f,k,l:b.id,t:S.g[k].t});
  const n=L.gs.filter(g=>S.g[g.k]).length,t=L.gs.length;pintaPrep();
  return{ok:true,txt:h.g.c,sub:nm+': '+n+' de '+t+(n===t?' · completo':'')+' · '+h.g.p}}
+async function impFaltan(gs,txt,btn){if(!gs.length)return;if(!confirm('¿Imprimir '+gs.length+(gs.length===1?' guía':' guías')+' en la LABEL 4?\n\n'+gs.map(g=>g.c).join(', ')))return;if(btn){btn.disabled=true;btn.textContent='Preparando…'}
+ try{const os=gs.map(g=>DES.find(o=>o.id===g.id)||ALL.find(o=>o.id===g.id)||{id:g.id,shipping:{labelUrl:g.lab,shipmentNumber:g.c},productSnapshots:[]}).filter(o=>sh(o).labelUrl);
+  if(!os.length){alert('Esas guías no tienen PDF en Drop todavía.');return}const ok=await pdfDe(os,txt);if(ok){await imprimir();if(btn)btn.textContent='✓ Enviadas a la impresora'}}
+ catch(e){alert('No se pudo imprimir: '+e.message);if(btn){btn.disabled=false;btn.textContent='Imprimir faltantes'}}}
 function filaPrep(b,S){const gs=LOTC.get(b.id).gs,n=gs.filter(g=>S.g[g.k]).length,t=gs.length;const d=el('div','dv'+(n===t?'':' pen'));if(n&&n<t)d.style.borderLeftColor='var(--amb)';
  const top=el('div','b');top.style.marginTop='0';const nm=el('div','c',(b.batchNumber||'Lote')+' · '+hh(b.createdAt));nm.style.flex='1';const en=!!S.ent[b.id];top.append(nm,el('span','tag '+(en||n===t?'g':n?'a':''),en?'Entregado':n===t?'Completo':n?'Faltan '+(t-n):'Sin empezar'));if(en)d.style.opacity='.75';
  const tr=el('div','track');const fi=el('div','fill'+(n===t?'':' a'));fi.style.width=(t?100*n/t:0)+'%';tr.append(fi);
  const det=el('div');det.hidden=true;const v=el('button','sm','Ver guías');v.onclick=()=>{det.hidden=!det.hidden;v.textContent=det.hidden?'Ver guías':'Ocultar'};
  gs.slice().sort((a,c)=>!!S.g[a.k]-!!S.g[c.k]).forEach(g=>{const r=el('div','bar'),tt=el('div','t');const ok=!!S.g[g.k];tt.append(el('span',null,(ok?'✓ ':'○ ')+g.c+(ok&&S.g[g.k].u?' · '+S.g[g.k].u:'')));r.append(tt,el('div','p',g.p));if(ok){r.style.opacity='.55';r.onclick=()=>{if(confirm('¿Quitar '+g.c+' de lo escaneado?')){const S2=pGet(PFE);delete S2.g[g.k];pSet(PFE,S2);psPub({a:'ug',f:PFE,k:g.k});pintaPrep()}}}det.append(r)});
- const bb=el('div','b');bb.append(el('span','p',n+' de '+t+' guías'+(LOTC.get(b.id).cx&&LOTC.get(b.id).cx.length?' · '+LOTC.get(b.id).cx.length+' cancelada(s): '+LOTC.get(b.id).cx.map(g=>g.c).join(', '):'')),v);bb.firstChild.style.flex='1';if(S.ent[b.id]){const u=el('button','sm','Deshacer entrega');u.onclick=()=>{const S2=pGet(PFE);delete S2.ent[b.id];pSet(PFE,S2);psPub({a:'ue',f:PFE,l:b.id});pintaPrep()};bb.append(u)}d.append(top,tr,bb,det);return d}
+ const bb=el('div','b');bb.append(el('span','p',n+' de '+t+' guías'+(LOTC.get(b.id).cx&&LOTC.get(b.id).cx.length?' · '+LOTC.get(b.id).cx.length+' cancelada(s): '+LOTC.get(b.id).cx.map(g=>g.c).join(', '):'')),v);bb.firstChild.style.flex='1';if(n<t){const fg=gs.filter(g=>!S.g[g.k]);const ip=el('button','sm','Imprimir faltantes ('+fg.length+')');ip.onclick=()=>impFaltan(fg,'Faltantes '+(b.batchNumber||'lote'),ip);bb.append(ip)}if(S.ent[b.id]){const u=el('button','sm','Deshacer entrega');u.onclick=()=>{const S2=pGet(PFE);delete S2.ent[b.id];pSet(PFE,S2);psPub({a:'ue',f:PFE,l:b.id});pintaPrep()};bb.append(u)}d.append(top,tr,bb,det);return d}
 function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const f=PFE||PF();const S=pGet(f);P.innerHTML='';
  const hd=el('div','b');hd.style.marginTop='0';const h=el('div','c','Preparar salida · '+fd2(f));h.style.flex='1';const x=el('button','sm','Cerrar');x.onclick=()=>{P.hidden=true;$('rPS').hidden=false};hd.append(h,x);P.append(hd);
  const pend=PL.filter(b=>!S.ent[b.id]),ent=PL.filter(b=>S.ent[b.id]);
  const RS=resPrep(),tot=RS.T,esc=RS.V;
+ {const pu={};Object.values(S.g).forEach(x=>{const u=x.u||'Administrador';pu[u]=(pu[u]||0)+1});const pe=window.PSPEND&&window.PSPEND();const vv=el('div','p');vv.id='rpVivo';vv.style.cssText='margin:0 0 8px;padding:8px 10px;border-radius:10px;background:'+(pe?'#fff7ed':'#f0fdf4')+';font-size:12.5px';
+  vv.textContent=(pe?'⚠ '+pe.n+' escaneo(s) de este teléfono sin subir · toca para reintentar':'● En vivo'+(PSY.ult?' · actualizado '+hh(PSY.ult):''))+(Object.keys(pu).length?' · '+Object.entries(pu).map(([u,n])=>u+' '+n).join(' · '):'')+' · versión '+APPV;
+  vv.onclick=()=>{try{psBo=5000;psFlush();psPoll()}catch(e){}};P.append(vv)}
  const kp=el('div','kp');[[tot,'guías · '+PL.length+(PL.length===1?' lote':' lotes')],[esc,'verificadas'],[tot-esc,'faltan']].forEach(([n,t])=>{const d=el('div');d.append(el('b',null,N(n)),document.createTextNode(t));kp.append(d)});P.append(kp);if(tot){const C=el('div','card'),rr=el('div','bar'),tt=el('div','t');tt.append(el('b',null,'Total del día'),el('b',null,N(esc)+' de '+N(tot)+' guías'));const tr=el('div','track');const fi=el('div','fill'+(esc>=tot?'':' a'));fi.style.width=(100*esc/tot)+'%';tr.append(fi);rr.append(tt,tr);C.append(rr);P.append(C)}
  const bS=el('button','pri','Iniciar verificación');bS.style.cssText='width:100%;min-height:46px;font-size:14px';bS.disabled=!pend.length;bS.onclick=()=>escaner({titulo:'Verificación de salida · escanea cada guía',onCode:prepScan,cands:()=>[...PIDX.keys()].map(gfull),alCerrar:()=>pintaPrep(),resumen:()=>resPrep().f});P.append(bS);
  const r=el('div','row');r.style.cssText='margin-top:8px;flex-wrap:nowrap';const inp=el('input');inp.placeholder='Escribe la guía o usa un lector';inp.autocomplete='off';const ad=el('button',null,'Agregar');ad.style.flex='0 0 auto';
@@ -1075,7 +1082,7 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
    const CX=refrescaCx();cand.slice(0,8).forEach(kk=>{const h=PIDX.get(kk),e=S2.g[kk],nm=h.b.batchNumber||'Lote';const cx=CX.has(h.g.id);const d=el('div','dv'+(e?'':cx?' mal':' pen'));
     d.append(el('div','c',(e?'✓ ':cx?'⊘ ':'✗ ')+h.g.c+(e?' · escaneada':cx?' · cancelada':' · NO escaneada')),el('div','p',(e?'A las '+hh(e.t)+(e.u?' por '+e.u:'')+' · ':'')+nm+(S2.ent[h.b.id]?' (entregado)':'')+(h.g.p?' · '+h.g.p:'')+(S2.rep[kk]?' · leída '+S2.rep[kk]+' veces':'')));sm.append(d)});
    if(cand.length>8)sm.append(el('div','p','… y '+(cand.length-8)+' más: escribe más dígitos'))};
-  si.oninput=()=>{clearTimeout(si._t);si._t=setTimeout(busca,250)};sr.append(si);P.append(sr,sm)}
+  si.value=PSY.bq||'';si.oninput=()=>{PSY.bq=si.value;clearTimeout(si._t);si._t=setTimeout(busca,250)};si.onfocus=()=>PSY.bf=1;si.onblur=()=>PSY.bf=0;sr.append(si);P.append(sr,sm);if(si.value)busca();if(PSY.bf)setTimeout(()=>{si.focus();try{si.setSelectionRange(si.value.length,si.value.length)}catch(e){}},0)}
  if(!PL.length)P.append(el('div','p','No hay lotes en Drop para el '+fd2(f)+'.'));
  PL.forEach(b=>P.append(filaPrep(b,S)));
  {const rk=Object.keys(S.rep);if(rk.length){const d=el('div','dv mal');d.append(el('div','c',rk.length+(rk.length===1?' guía repetida':' guías repetidas')),el('div','p',rk.map(k=>gfull(k)+' ×'+S.rep[k]).join(', ')));const bb=el('div','b');const c=el('button','sm','Limpiar aviso');c.onclick=()=>{const S2=pGet(f);S2.rep={};pSet(f,S2);pintaPrep()};bb.append(c);d.append(bb);P.append(d)}}
@@ -1133,7 +1140,7 @@ function terminaPrep(){const f=PFE;const S=pGet(f);const pend=PL.filter(b=>!S.en
  R.append(el('div','c',parc.length?'Faltan guías por verificar':(comp.length?'Listo para entrega':'No se escaneó ningún lote completo')));
  if(comp.length)R.append(el('div','p','Entregados: '+comp.map(b=>b.batchNumber||'Lote').join(', ')+' · '+N(comp.reduce((s,b)=>s+LOTC.get(b.id).gs.length,0))+' guías'));
  parc.forEach(([b,fal])=>{const d=el('div');d.style.marginTop='10px';d.append(el('div','c',(b.batchNumber||'Lote')+' · faltan '+fal.length));fal.forEach(g=>{const r=el('div','bar'),t=el('div','t');t.append(el('span',null,'✗ '+g.c));r.append(t,el('div','p',g.p));d.append(r)});
-  const bb=el('div','b');const e=el('button','sm','Entregar así (faltan '+fal.length+')');e.onclick=()=>{if(!confirm('¿Dar '+(b.batchNumber||'el lote')+' por entregado aunque faltan '+fal.length+' guías?'))return;const S2=pGet(f);S2.ent[b.id]=Date.now();pSet(f,S2);psPub({a:'e',f,l:b.id,t:S2.ent[b.id]});pintaPrep()};bb.append(e);d.append(bb);R.append(d)});
+  const bb=el('div','b');const ipf=el('button','sm','Imprimir faltantes ('+fal.length+')');ipf.onclick=()=>impFaltan(fal,'Faltantes '+(b.batchNumber||'lote'),ipf);bb.append(ipf);const e=el('button','sm','Entregar así (faltan '+fal.length+')');e.onclick=()=>{if(!confirm('¿Dar '+(b.batchNumber||'el lote')+' por entregado aunque faltan '+fal.length+' guías?'))return;const S2=pGet(f);S2.ent[b.id]=Date.now();pSet(f,S2);psPub({a:'e',f,l:b.id,t:S2.ent[b.id]});pintaPrep()};bb.append(e);d.append(bb);R.append(d)});
  if(nada.length)R.append(el('div','p','Pendientes para la próxima verificación: '+nada.map(([b,fal])=>(b.batchNumber||'Lote')+' ('+fal.length+' guías)').join(', ')));
  if(S.fuera.length)R.append(el('div','p','Escaneadas fuera de lote: '+S.fuera.map(gfull).join(', ')));
  {const rk=Object.keys(S.rep);if(rk.length)R.append(el('div','p','Repetidas: '+rk.map(k=>gfull(k)+' ×'+S.rep[k]).join(', ')))}
@@ -1158,7 +1165,7 @@ try{pinta()}catch(e){}
 /* ---------- aviso de versión nueva ---------- */
 (()=>{const hv=async()=>{const t=await fetch('/index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());let h=0;for(let i=0;i<t.length;i+=7)h=(h*31+t.charCodeAt(i))|0;return h+':'+t.length};let base=null;hv().then(x=>base=x).catch(()=>{});
  const chk=async()=>{if(!base||$('vNueva'))return;try{const n=await hv();if(n!==base){const d=el('div');d.id='vNueva';d.style.cssText='position:fixed;left:10px;right:10px;bottom:12px;z-index:70;background:#111827;color:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(0,0,0,.3)';const t=el('span',null,'Hay una versión nueva de la app');t.style.flex='1';const b=el('button',null,'Actualizar');b.style.cssText='background:#1f8a4c;color:#fff;border:0;border-radius:9px;min-height:38px;padding:0 14px';b.onclick=()=>location.reload();d.append(t,b);document.body.append(d)}}catch(e){}};
- let tOc=0,nueva=false;const libre=()=>{try{if(window.NUBE&&window.NUBE.pend())return false;if(window.PSPEND&&window.PSPEND())return false;if(localStorage.getItem('dpJob')||localStorage.getItem('despJob'))return false;if([...document.querySelectorAll('video')].some(v=>!v.paused))return false;if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.value)return false}catch(e){}return true};
+ let tOc=0,nueva=false;const libre=()=>{try{if(localStorage.getItem('dpJob')||localStorage.getItem('despJob'))return false;if([...document.querySelectorAll('video')].some(v=>!v.paused))return false;if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.value)return false}catch(e){}return true};
  const auto=async()=>{if(!base)return;try{if(!nueva){const n=await hv();nueva=n!==base}if(nueva&&libre())location.reload();else if(nueva)chk()}catch(e){}};
  document.addEventListener('visibilitychange',()=>{if(document.hidden){tOc=Date.now();return}if(tOc&&Date.now()-tOc>45000)auto();else chk()});setInterval(()=>{if(document.hidden)auto();else chk()},300000)})();
 /* ---------- guías despachadas que no se imprimieron (no están en ningún lote) ---------- */
@@ -1274,18 +1281,18 @@ if(UID){const st=document.createElement('style');st.textContent='body.uCol #oX,b
  uOv('Verificando tu acceso…');uCheck(true);setInterval(()=>uCheck(false),300000);new MutationObserver(()=>{clearTimeout(window._roT);window._roT=setTimeout(roFix,150)}).observe(document.body,{subtree:true,childList:true})}
 else uPanel();
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false};
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 09:30';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=5000,psT=0;
 async function psFlush(){if(psF)return;psF=true;clearTimeout(psT);try{const t=await psTopic();if(!t)return;for(;;){const Q=LS.get('psOut',[]);if(!Q.length){psBo=5000;break}const x=Q[0];
   const r=await fetch('https://ntfy.sh/'+t,{method:'POST',body:JSON.stringify(await uCifra(x.ev))});if(!r.ok)throw new Error('HTTP '+r.status);
-  LS.set('psOut',LS.get('psOut',[]).filter(y=>y.i!==x.i))}}
+  LS.set('psOut',LS.get('psOut',[]).filter(y=>y.i!==x.i))}try{const v=$('rpVivo');if(v)pintaPrep()}catch(e){}}
  catch(e){psT=setTimeout(psFlush,psBo);window.PSNEXT=Date.now()+psBo;psBo=Math.min(psBo*2,120000)}finally{psF=false}}
 window.PSPEND=()=>{const Q=LS.get('psOut',[]);return Q.length?{n:Q.length,t:Q[0].t}:null};
 document.addEventListener('visibilitychange',()=>{if(LS.get('psOut',[]).length){psBo=5000;psFlush()}if(!document.hidden)psPoll()});
 window.addEventListener('online',()=>{psBo=5000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&!psF&&Date.now()>(window.PSNEXT||0))psFlush()},30000);setTimeout(psFlush,3000);
-async function psPoll(){if(PSY.run)return;PSY.run=true;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text());
+async function psPoll(){if(PSY.run)return;PSY.run=true;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text());PSY.ult=Date.now();
  for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;PSY.since=m.id;let ev;try{ev=await uDescifra(JSON.parse(m.message))}catch(e){continue}
   if(ev.a==='cx'||ev.a==='ucx'){const L=LS.get('canceladasApp',[]);const i=L.findIndex(x=>x.id===ev.id);if(ev.a==='cx'&&i<0){L.push({id:ev.id,g:ev.g,n:ev.n,t:ev.t,app:true,u:ev.u});LS.set('canceladasApp',L);ch=true}else if(ev.a==='ucx'&&i>=0){L.splice(i,1);LS.set('canceladasApp',L);ch=true}continue}
   const S=pGet(ev.f);let c=false;
@@ -1295,7 +1302,7 @@ async function psPoll(){if(PSY.run)return;PSY.run=true;let ch=false;try{const t=
   else if(ev.a==='e'&&!S.ent[ev.l]){S.ent[ev.l]=ev.t;c=true}else if(ev.a==='ue'&&S.ent[ev.l]){delete S.ent[ev.l];c=true}
   else if(ev.a==='r'&&(S.rep[ev.k]||0)<ev.n){S.rep[ev.k]=ev.n;c=true}
   if(c){pSet(ev.f,S);ch=true}}}catch(e){}finally{PSY.run=false}if(ch)pintaPrep()}
-setInterval(()=>{if(!document.hidden&&$('rPrep')&&!$('rPrep').hidden)psPoll()},30000);
+setInterval(()=>{if(!document.hidden&&$('rPrep')&&!$('rPrep').hidden)psPoll()},8000);
 setTimeout(async()=>{try{const t=await psTopic();if(!t)return;let bo=30000,tp=0;const ab=()=>{try{const es=new EventSource('https://ntfy.sh/'+t+'/sse');es.onopen=()=>{bo=30000};es.onmessage=()=>{clearTimeout(tp);tp=setTimeout(psPoll,500)};es.onerror=()=>{try{es.close()}catch(e){}setTimeout(ab,bo);bo=Math.min(bo*2,600000)}}catch(e){}};ab()}catch(e){}},2500);
 /* ---------- manifiesto de salida (PDF con las guías escaneadas) ---------- */
 const MANC=new Map();
