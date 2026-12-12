@@ -848,7 +848,7 @@ function pintaCierre(){let b=$('oCiB'),p=$('oCiP');if(!b){b=el('button','sm');b.
 const fechaGuia=o=>{const dt=new Date(oi(o).dispatchedAt);let f=f2(dt);const cs=cierres();if(cs[f]&&dt.getTime()>=cs[f])f=f2(sigDia(dt));return f};
 const serF=f=>{const[y,m,d]=f.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5+25569};
 function pendXL(){const X=window.XLD;if(!X||!window.XLCODES||!window._desOK)return null;const hoy=hoyS(),cs=cierres(),lim=hoy0()-10*864e5;const out=[];
- for(const o of DES){const d=oi(o).dispatchedAt;if(!guia(o)||!d||new Date(d).getTime()<lim||esCx(o)||enXL(o)!==false)continue;const f=fechaGuia(o);if(f<hoy||(f===hoy&&cs[hoy]))out.push([o,f])}return out}
+ for(const o of DES){const d=oi(o).dispatchedAt;if(!guia(o)||!d||new Date(d).getTime()<lim||esCx(o)||enXL(o)!==false)continue;const f=fechaGuia(o);/* 12/12: ya no se espera al cierre: todo lo despachado pasa al Excel a los 3 min (con su fecha: despues del cierre va al dia siguiente) */if(Date.now()-new Date(d).getTime()>180000)out.push([o,f])}return out}
 let XST=null;
 async function syncXL(force){try{const P=pendXL();if(!P)return;const X=window.XLD;const st=LS.get('xlSync',{t:0,k:''});
   const gs=P.map(([o])=>guia(o)).sort();const k=gs.length+':'+(gs[0]||'')+':'+(gs[gs.length-1]||'');XST={n:gs.length,t:st.t};pintaXS();
@@ -1339,7 +1339,7 @@ if(UID){const st=document.createElement('style');st.textContent='body.uCol #oX,b
  uOv('Verificando tu acceso…');uCheck(true);setInterval(()=>uCheck(false),300000);new MutationObserver(()=>{clearTimeout(window._roT);window._roT=setTimeout(roFix,150)}).observe(document.body,{subtree:true,childList:true})}
 else uPanel();
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 14:25';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 14:30';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=5000,psT=0;
