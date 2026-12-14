@@ -88,19 +88,21 @@ textarea{width:100%;min-height:100px;background:var(--panel);color:var(--ink);bo
 </div></section></div>
 <div class="wrap" id="pD" hidden>
 <h1>Escáner de devoluciones</h1>
-<button class="pri" id="open" style="width:100%;min-height:48px;font-size:15px">Escanear</button><div class="row" style="margin-top:8px"><label class="btn">Tomar foto<input type="file" accept="image/*" capture="environment" id="fFoto" hidden></label><label class="btn">Galería<input type="file" accept="image/*" multiple id="fGal" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn pri" style="flex:1 1 100%;font-weight:700">1. Fotos del manifiesto → pasar guías a Excel<input type="file" accept="image/*" multiple id="fManE" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn" style="flex:1 1 100%;font-weight:700">Manifiesto en papel (fotos, sin límite) · cargar todas las guías<input type="file" accept="image/*" multiple id="fMan" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn" style="flex:1 1 100%;font-weight:700">2. Subir Excel de guías del manifiesto<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" id="fManX" hidden></label></div><p class="p">Si el escáner no lee una guía, tómale foto o súbela de la galería: se lee sola y, si no se puede, te la muestro para que escribas el número.</p>
+<div class="row" id="dvTabs" style="margin:0 0 10px;gap:6px;flex-wrap:nowrap"><button id="dvTR" style="flex:1">Revisar devoluciones</button><button id="dvTH" style="flex:1">Historial de lotes</button></div>
+<div id="dvR"><button class="pri" id="open" style="width:100%;min-height:48px;font-size:15px">Escanear</button><div class="row" style="margin-top:8px"><label class="btn">Tomar foto<input type="file" accept="image/*" capture="environment" id="fFoto" hidden></label><label class="btn">Galería<input type="file" accept="image/*" multiple id="fGal" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn pri" style="flex:1 1 100%;font-weight:700">1. Fotos del manifiesto → pasar guías a Excel<input type="file" accept="image/*" multiple id="fManE" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn" style="flex:1 1 100%;font-weight:700">Manifiesto en papel (fotos, sin límite) · cargar todas las guías<input type="file" accept="image/*" multiple id="fMan" hidden></label></div><div class="row" style="margin-top:6px"><label class="btn" style="flex:1 1 100%;font-weight:700">2. Subir Excel de guías del manifiesto<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" id="fManX" hidden></label></div><p class="p">Si el escáner no lee una guía, tómale foto o súbela de la galería: se lee sola y, si no se puede, te la muestro para que escribas el número.</p>
 <p class="msg" id="msg"></p>
 <div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="Buscar guía" inputmode="text"><button id="qS" style="flex:0 0 auto;min-height:40px" aria-label="Escanear guía">Escanear</button></div>
 <div id="res"></div>
 <div class="kp"><div><b id="kT">0</b>guías</div><div><b id="kO">0</b>sirven</div><div><b id="kB">0</b>dañados / sin caja</div></div>
 <button class="pri" id="all" style="width:100%">✓ Marcar todo lo demás como bueno</button>
 <p class="p" id="pend"></p>
-<h2>Historial de lotes</h2><p class="p">Toca «Reabrir para editar», corrige y vuelve a tocar ✓ Marcar todo lo demás como bueno: se reenvía como corrección.</p><div class="row" style="margin:6px 0 10px"><button class="sm" id="hXA">Excel de la lista actual</button><button class="sm" id="hXT">Excel de todo el historial</button></div><div id="hist"></div>
 <h2>Registrar</h2>
 <p class="p">Al tocar <b>✓ Marcar todo lo demás como bueno</b> el lote se registra solo en el Excel (DEVOLUCIONES e INVENTARIO) y aquí ves qué sirve y qué viene dañado. Copiar lote queda de respaldo.</p>
 <div class="row"><button class="pri" id="copy">Copiar lote</button><button id="share">Compartir</button><button id="clear">Vaciar lote</button></div>
 <textarea id="out" readonly></textarea>
 <h2>Guías escaneadas</h2><div id="list"></div>
+</div>
+<div id="dvH" hidden><p class="p">Cada lote de devoluciones registrado: qué llegó, qué sirve, qué venía dañado y por qué. Toca «Reabrir para editar» para corregir un lote.</p><div class="row" style="margin:6px 0 10px"><button class="sm" id="hXA">Excel de la lista actual</button><button class="sm" id="hXT">Excel de todo el historial</button></div><div id="hist"></div></div>
 </div>
 <div id="sc"><video id="v" playsinline muted></video><div class="cnt" id="cnt">Escaneado: 0</div>
 <div class="side"><label>Continuo <input type="checkbox" id="cont" checked style="width:auto;min-height:0"></label><label>Sonido <input type="checkbox" id="snd" checked style="width:auto;min-height:0"></label></div>
@@ -246,10 +248,16 @@ function filasDev(lotes){const X=window.XLD;const g=[['LOTE (FECHA)','GUIA','PRO
  lotes.forEach(([fe,L])=>L.forEach(x=>{const its=(G[x.c]||(X&&X.sal&&X.sal[x.c])||[]);const est=x.w?'PRODUCTO INCORRECTO':(x.m||x.k)?((x.m?'DAÑADA':'')+(x.k?(x.m?' + ':'')+'SIN CAJA':'')):((x.r||x.ok||fe!=='lista actual')?'BUENA':'SIN REVISAR');const cx=cxDev(x.c);const cxt=cx==='drop'?'POR DROP':cx?'POR NOSOTROS':'';const dv=X&&X.dev&&X.dev.has(x.c)?'SI':'NO';
   (its.length?its:[['(no está en salidas)',0]]).forEach(([p,q],i)=>{g.push([fe,x.c,p,q,est,i?'':(x.m||0),i?'':(x.k||0),i?'':capP(x.n||''),i?'':capP(x.wn||''),cxt,dv]);const z=r[p]||(r[p]={u:0,g:0,m:0});z.u+=q;z.g++;if(!i)z.m+=Math.min(x.w?q:(x.m||0)+(x.k||0),q)})}));
  return[['GUIAS',g],['POR PRODUCTO',[['PRODUCTO','GUIAS','UNIDADES','DAÑADAS / SIN CAJA / INCORRECTO','SIRVEN']].concat(Object.entries(r).sort((a,b)=>b[1].u-a[1].u).map(([p,z])=>[p,z.g,z.u,z.m,z.u-z.m]))]]}
-function drawH(){const W=$('hist');if(!W)return;W.innerHTML='';if(!H.length){W.append(el('p','p','Aún no hay lotes enviados'));return}
+function dvTab(k){const h=k==='h';$('dvR').hidden=h;$('dvH').hidden=!h;[[$('dvTR'),!h],[$('dvTH'),h]].forEach(([b,on])=>{b.style.background=on?'#111827':'#fff';b.style.color=on?'#fff':'#111827';b.style.borderColor=on?'#111827':'#d1d5db'});try{localStorage.setItem('dvTab',k)}catch(e){}}
+$('dvTR').onclick=()=>dvTab('r');$('dvTH').onclick=()=>{dvTab('h');drawH()};dvTab((()=>{try{return localStorage.getItem('dvTab')||'r'}catch(e){return 'r'}})());
+function drawH(){const W=$('hist');if(!W)return;W.innerHTML='';try{$('dvTH').textContent='Historial de lotes'+(H.length?' ('+H.length+')':'')}catch(e){}if(!H.length){W.append(el('p','p','Aún no hay lotes enviados'));return}
  H.forEach(h=>{let ok=0,bad=0;h.D.forEach(x=>{const q=qty(x.c),m=x.w?q:Math.min(x.m||0,q),k=x.w?0:Math.min(x.k||0,q-m);ok+=q-m-k;bad+=m+k});
-  const d=el('div','dv'+(bad?' mal':''));d.append(el('div','c',h.f+(h.ed?' · editado '+h.ed:'')),el('div','p',h.D.length+' guías · '+ok+' sirven · '+bad+' dañados / sin caja'));
-  const det=el('div');det.style.display='none';h.D.forEach(x=>det.append(el('div','p',x.c+' · '+prod(x.c)+(x.w?' · producto incorrecto'+(x.wn?' (vino: '+x.wn+')':''):(x.m||x.k)?' · dañadas '+(x.m||0)+(x.k?', sin caja '+x.k:'')+(x.n?' ('+x.n+')':''):' · buena'))));
+  const d=el('div','dv'+(bad?' mal':''));d.append(el('div','c',h.f+(h.ed?' · editado '+h.ed:'')));
+  {const kp=el('div','kp');kp.style.margin='8px 0 4px';[[h.D.length,'guías'],[ok,'sirven'],[bad,'dañados / sin caja']].forEach(([n,t])=>{const z=el('div');z.append(el('b',null,String(n)),document.createTextNode(t));kp.append(z)});d.append(kp)}
+  {const pr={},inc=h.D.filter(x=>x.w).length;h.D.forEach(x=>{const t=capP(x.w?(x.wn||''):(x.m||x.k)?(x.n||''):'');if(t){const k=(x.w?'Producto incorrecto · ':'')+t;pr[k]=(pr[k]||0)+1}});const L=Object.entries(pr).sort((a,b)=>b[1]-a[1]);if(L.length||inc){const p=el('div','p','Problemas: '+L.map(([t,n])=>t+' ('+n+')').join(' · ')+(inc&&!L.some(([t])=>/^Producto incorrecto/.test(t))?' · Producto incorrecto ('+inc+')':''));p.style.marginTop='4px';d.append(p)}}
+  const det=el('div');det.style.display='none';
+  {const res=filasDev([[h.f,h.D]])[1][1].slice(1);if(res.length){const C=el('div','card');C.style.margin='6px 0';C.append(el('div','c','Por producto'));res.forEach(([p,g,u,m,sv])=>{const r=el('div','bar'),t=el('div','t');t.append(el('span',null,p),el('b',null,sv+' sirven'+(m?' · '+m+' no':'')+' · '+g+' guías'));r.append(t);C.append(r)});det.append(C)}}
+  h.D.forEach(x=>det.append(el('div','p',x.c+' · '+prod(x.c)+(x.w?' · producto incorrecto'+(x.wn?' ('+capP(x.wn)+')':''):(x.m||x.k)?' · dañadas '+(x.m||0)+(x.k?', sin caja '+x.k:'')+(x.n?' ('+capP(x.n)+')':''):' · buena'))));
   const b=el('div','b');const v=el('button','','Ver guías');v.onclick=()=>{det.style.display=det.style.display==='none'?'block':'none'};
   let rt=0;const r=el('button','pri','Reabrir para editar');r.onclick=()=>{if(D.length&&EO!==h.f&&Date.now()-rt>4000){rt=Date.now();$('msg').textContent='Tienes un lote abierto sin enviar. Toca otra vez para reemplazarlo';window.scrollTo(0,0);return}
    D=JSON.parse(JSON.stringify(h.D)).map(x=>({...x,r:true}));EO=h.f;try{localStorage.setItem('editOf',EO)}catch(e){}save();$('msg').textContent='Lote del '+h.f+' abierto: corrige y toca ✓ Marcar todo lo demás como bueno para reenviar';window.scrollTo(0,0)};
@@ -1122,7 +1130,8 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
  const pend=PL.filter(b=>!S.ent[b.id]),ent=PL.filter(b=>S.ent[b.id]);
  const RS=resPrep(),tot=RS.T,esc=RS.V;
  {const pu={};Object.values(S.g).forEach(x=>{const u=x.u||'Administrador';pu[u]=(pu[u]||0)+1});const pe=window.PSPEND&&window.PSPEND();const vv=el('div','p');vv.id='rpVivo';vv.style.cssText='margin:0 0 8px;padding:8px 10px;border-radius:10px;background:'+(pe?'#fff7ed':'#f0fdf4')+';font-size:12.5px';
-  vv.textContent=(pe?'⚠ '+pe.n+' escaneo(s) de este teléfono sin subir · toca para reintentar':'● En vivo'+(PSY.ult?' · actualizado '+hh(PSY.ult):''))+(Object.keys(pu).length?' · '+Object.entries(pu).map(([u,n])=>u+' '+n).join(' · '):'')+' · versión '+APPV;
+  const sinCod=!localStorage.getItem(IMPK),viejo=!PSY.ult||Date.now()-PSY.ult>25000;if(sinCod||(viejo&&!pe))vv.style.background='#fef2f2';
+  vv.textContent=(sinCod?'⚠ Este teléfono NO está conectado con los demás: falta el código. Abre otra vez el enlace de acceso que te mandó el administrador':pe?'⚠ '+pe.n+' escaneo(s) de este teléfono sin subir · toca para reintentar':viejo?'⚠ Sin conexión con los demás'+(PSY.ult?' desde '+hh(PSY.ult):'')+' · toca para reintentar':'● En vivo · actualizado '+hh(PSY.ult))+' · Tú: '+UNOM+(Object.keys(pu).length?' · '+Object.entries(pu).map(([u,n])=>u+' '+n).join(' · '):'')+' · versión '+APPV;
   vv.onclick=()=>{try{psBo=5000;psFlush();psPoll()}catch(e){}};P.append(vv)}
  const kp=el('div','kp');[[tot,'guías · '+PL.length+(PL.length===1?' lote':' lotes')],[esc,'verificadas'],[tot-esc,'faltan']].forEach(([n,t])=>{const d=el('div');d.append(el('b',null,N(n)),document.createTextNode(t));kp.append(d)});P.append(kp);if(tot){const C=el('div','card'),rr=el('div','bar'),tt=el('div','t');tt.append(el('b',null,'Total del día'),el('b',null,N(esc)+' de '+N(tot)+' guías'));const tr=el('div','track');const fi=el('div','fill'+(esc>=tot?'':' a'));fi.style.width=(100*esc/tot)+'%';tr.append(fi);rr.append(tt,tr);C.append(rr);P.append(C)}
  const bS=el('button','pri','Iniciar verificación');bS.style.cssText='width:100%;min-height:46px;font-size:14px';bS.disabled=!pend.length;bS.onclick=()=>escaner({titulo:'Verificación de salida · escanea cada guía',onCode:prepScan,cands:()=>[...PIDX.keys()].map(gfull),alCerrar:()=>pintaPrep(),resumen:()=>resPrep().f});P.append(bS);
@@ -1339,7 +1348,7 @@ if(UID){const st=document.createElement('style');st.textContent='body.uCol #oX,b
  uOv('Verificando tu acceso…');uCheck(true);setInterval(()=>uCheck(false),300000);new MutationObserver(()=>{clearTimeout(window._roT);window._roT=setTimeout(roFix,150)}).observe(document.body,{subtree:true,childList:true})}
 else uPanel();
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='12/12 14:30';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 09:50';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=5000,psT=0;
@@ -1350,13 +1359,17 @@ async function psFlush(){if(psF)return;psF=true;clearTimeout(psT);try{const t=aw
 window.PSPEND=()=>{const Q=LS.get('psOut',[]);return Q.length?{n:Q.length,t:Q[0].t}:null};
 document.addEventListener('visibilitychange',()=>{if(LS.get('psOut',[]).length){psBo=5000;psFlush()}if(!document.hidden)psPoll()});
 window.addEventListener('online',()=>{psBo=5000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&!psF&&Date.now()>(window.PSNEXT||0))psFlush()},30000);setTimeout(psFlush,3000);
+function psAvisoRep(k,a,b){try{const quien=[a.u||'Administrador',b.u||'Administrador'];const d=document.createElement('div');d.style.cssText='position:fixed;left:10px;right:10px;top:10px;z-index:99;background:#b91c1c;color:#fff;border-radius:12px;padding:12px 14px;font-weight:600;box-shadow:0 4px 18px #0005';
+ d.textContent='⚠ REPETIDA: '+gfull(k)+' la escanearon '+(quien[0]===quien[1]?'2 veces ('+quien[0]+')':quien[0]+' y '+quien[1]);d.onclick=()=>d.remove();document.body.append(d);setTimeout(()=>d.remove(),8000);navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}}
 async function psPoll(){if(PSY.run){PSY.otra=true;return}PSY.run=true;PSY.otra=false;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text());PSY.ult=Date.now();
  for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;PSY.since=m.id;let ev;try{ev=await uDescifra(JSON.parse(m.message))}catch(e){continue}
   if(ev.a==='cx'||ev.a==='ucx'){const L=LS.get('canceladasApp',[]);const i=L.findIndex(x=>x.id===ev.id);if(ev.a==='cx'&&i<0){L.push({id:ev.id,g:ev.g,n:ev.n,t:ev.t,app:true,u:ev.u});LS.set('canceladasApp',L);ch=true}else if(ev.a==='ucx'&&i>=0){L.splice(i,1);LS.set('canceladasApp',L);ch=true}continue}
   const S=pGet(ev.f);let c=false;
   if(ev.a==='v'){if(ev.v&&!S.ver.some(x=>x.t===ev.v.t)){S.ver.push(ev.v);S.ver.sort((a,b)=>a.t-b.t);c=true}}else
   if(ev.a==='m'){if(!S.mans.some(x=>x.t===ev.t)){S.mans.push({t:ev.t,keys:ev.keys,u:ev.u});ev.keys.forEach(k=>S.man[k]=ev.t);c=true}}else
-  if(ev.a==='g'&&!S.g[ev.k]){S.g[ev.k]={l:ev.l,t:ev.t,u:ev.u};c=true}else if(ev.a==='ug'&&S.g[ev.k]){delete S.g[ev.k];c=true}
+  if(ev.a==='g'&&!S.g[ev.k]){S.g[ev.k]={l:ev.l,t:ev.t,u:ev.u};c=true}
+  else if(ev.a==='g'&&S.g[ev.k]&&(S.g[ev.k].t!==ev.t||S.g[ev.k].u!==ev.u)){S.rx=S.rx||{};const id=ev.k+'|'+ev.t+'|'+ev.u;if(!S.rx[id]){S.rx[id]=1;S.rep[ev.k]=(S.rep[ev.k]||1)+1;c=true;if(Date.now()-ev.t<120000)psAvisoRep(ev.k,S.g[ev.k],ev)}}
+  else if(ev.a==='ug'&&S.g[ev.k]){delete S.g[ev.k];c=true}
   else if(ev.a==='e'&&!S.ent[ev.l]){S.ent[ev.l]=ev.t;c=true}else if(ev.a==='ue'&&S.ent[ev.l]){delete S.ent[ev.l];c=true}
   else if(ev.a==='r'&&(S.rep[ev.k]||0)<ev.n){S.rep[ev.k]=ev.n;c=true}
   if(c){pSet(ev.f,S);ch=true}}}catch(e){}finally{PSY.run=false}if(ch)pintaPrep();if(PSY.otra){PSY.otra=false;setTimeout(psPoll,0)}}
