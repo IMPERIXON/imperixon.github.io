@@ -1055,20 +1055,21 @@ function cxApp(o){const L=LS.get('canceladasApp',[]);if(L.some(x=>x.id===o.id))r
 function cxQuita(id){LS.set('canceladasApp',LS.get('canceladasApp',[]).filter(x=>x.id!==id));psPub({a:'ucx',id})}
 const ldZX=()=>window.ZXing?Promise.resolve(window.ZXing):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=ko;document.head.append(s)});
 let ESC=null;
-function cierraEsc(){const st=ESC;if(!st)return;ESC=null;clearInterval(st.loop);try{st.rd&&st.rd.reset()}catch(e){}if(st.stream)st.stream.getTracks().forEach(t=>t.stop());st.W.remove();if(st.alCerrar)st.alCerrar()}
+function cierraEsc(){const st=ESC;if(!st)return;ESC=null;clearInterval(st.loop);try{st.rd&&st.rd.reset()}catch(e){}if(st.stream)st.stream.getTracks().forEach(t=>t.stop());st.W.remove();document.body.classList.remove('escOn');if(st.alCerrar)st.alCerrar()}
 function escaner(o){cierraEsc();
  const W=el('div');W.style.cssText='position:fixed;inset:0;z-index:40;background:#000;color:#fff';
  const v=document.createElement('video');v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
  const tt=el('div',null,o.titulo||'Escanear guía');tt.style.cssText='position:absolute;top:12px;left:12px;right:12px;background:rgba(20,20,20,.8);border-radius:18px;padding:8px 14px;font-weight:700;text-align:center';
  const fr=el('div');fr.style.cssText='position:absolute;left:7%;right:7%;top:24%;height:24%;border:3px solid rgba(255,255,255,.9);border-radius:20px';
- const info=el('div');info.style.cssText='position:absolute;left:5%;right:5%;top:51%;bottom:84px;background:rgba(0,0,0,.72);border-radius:12px;padding:10px;text-align:center;overflow:auto';
+ const info=el('div');info.style.cssText='position:absolute;left:5%;right:5%;top:51%;bottom:calc(84px + env(safe-area-inset-bottom));background:rgba(0,0,0,.72);border-radius:12px;padding:10px;text-align:center;overflow:auto';
  const l1=el('div','c','Apunta al código de barras');l1.style.fontSize='17px';const l2=el('div','p');l2.style.color='#ddd';const sg=el('div','b');sg.style.justifyContent='center';const rs=el('div');rs.style.cssText='margin-top:8px;text-align:left;font-size:13px';info.append(l1,l2,sg,rs);
  const pintaRes=()=>{if(!o.resumen)return;rs.innerHTML='';try{o.resumen().forEach(([a,b,fin])=>{const d=el('div');d.style.cssText='display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid rgba(255,255,255,.15)'+(fin?';font-weight:700':'');d.append(el('span',null,a),el('span',null,b));rs.append(d)})}catch(e){}};pintaRes();
- const bot=el('div');bot.style.cssText='position:absolute;left:10px;right:10px;bottom:18px;display:flex;gap:8px';
+ if(!document.getElementById('escCss')){const y=document.createElement('style');y.id='escCss';y.textContent='body.escOn #nubeEst,body.escOn #nubeAv{top:62px!important;bottom:auto!important;z-index:45!important}';document.head.append(y)}
+ const bot=el('div');bot.style.cssText='position:absolute;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px';
  const bF=el('button',null,'Leer guía dañada'),bE=el('button',null,'Escribir'),bL=el('button',null,'LISTO');
  [bF,bE].forEach(b=>b.style.cssText='flex:1;min-height:50px;border-radius:14px;background:rgba(255,255,255,.92);color:#111;border:0');bL.style.cssText='flex:1.2;min-height:50px;border-radius:14px;background:#16a34a;color:#fff;border:0;font-size:17px';
  bot.append(bF,bE,bL);W.append(v,fr,tt,info,bot);document.body.append(W);
- const st={W,v,stream:null,loop:null,rd:null,last:'',lt:0,busy:false,alCerrar:o.alCerrar};ESC=st;
+ const st={W,v,stream:null,loop:null,rd:null,last:'',lt:0,busy:false,alCerrar:o.alCerrar,pintaRes};ESC=st;document.body.classList.add('escOn');
  const flash=ok=>{fr.style.borderColor=ok?'#5fd35f':'#ef4444';fr.style.boxShadow='0 0 0 8px '+(ok?'rgba(95,211,95,.35)':'rgba(239,68,68,.35)');setTimeout(()=>{fr.style.borderColor='rgba(255,255,255,.9)';fr.style.boxShadow='none'},600)};
  const tono=ok=>{try{const a=window._ac||(window._ac=new AudioContext());const x=a.createOscillator(),g=a.createGain();x.frequency.value=ok?1600:300;g.gain.value=.2;x.connect(g);g.connect(a.destination);x.start();x.stop(a.currentTime+(ok?.1:.4))}catch(e){}try{navigator.vibrate&&navigator.vibrate(ok?60:[150,70,150])}catch(e){}};
  const entrega=async raw=>{if(!raw||ESC!==st)return;const k=gk(raw);if(k===st.last&&Date.now()-st.lt<6000){st.lt=Date.now();return}st.last=k;st.lt=Date.now();
@@ -1361,17 +1362,17 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 10:15';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 10:30';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
-let psF=false,psBo=5000,psT=0;
-async function psFlush(){if(psF)return;psF=true;clearTimeout(psT);try{const t=await psTopic();if(!t)return;for(;;){const Q=LS.get('psOut',[]);if(!Q.length){psBo=5000;break}const x=Q[0];
+let psF=false,psBo=2000,psT=0,psOtra=false;
+async function psFlush(){if(psF){psOtra=true;return}psF=true;psOtra=false;clearTimeout(psT);try{const t=await psTopic();if(!t)return;for(;;){const Q=LS.get('psOut',[]);if(!Q.length){psBo=2000;break}const x=Q[0];
   const r=await fetch('https://ntfy.sh/'+t,{method:'POST',body:JSON.stringify(await uCifra(x.ev))});if(!r.ok)throw new Error('HTTP '+r.status);
   LS.set('psOut',LS.get('psOut',[]).filter(y=>y.i!==x.i))}try{const v=$('rpVivo');if(v)pintaPrep()}catch(e){}}
- catch(e){psT=setTimeout(psFlush,psBo);window.PSNEXT=Date.now()+psBo;psBo=Math.min(psBo*2,120000)}finally{psF=false}}
+ catch(e){psT=setTimeout(psFlush,psBo);window.PSNEXT=Date.now()+psBo;psBo=Math.min(psBo*2,15000)}finally{psF=false;if(psOtra){psOtra=false;setTimeout(psFlush,0)}}}
 window.PSPEND=()=>{const Q=LS.get('psOut',[]);return Q.length?{n:Q.length,t:Q[0].t}:null};
-document.addEventListener('visibilitychange',()=>{if(LS.get('psOut',[]).length){psBo=5000;psFlush()}if(!document.hidden)psPoll()});
-window.addEventListener('online',()=>{psBo=5000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&!psF&&Date.now()>(window.PSNEXT||0))psFlush()},30000);setTimeout(psFlush,3000);
+document.addEventListener('visibilitychange',()=>{if(LS.get('psOut',[]).length){psBo=2000;psFlush()}if(!document.hidden)psPoll()});
+window.addEventListener('online',()=>{psBo=2000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&!psF&&Date.now()>(window.PSNEXT||0))psFlush()},4000);setTimeout(psFlush,3000);
 function psAvisoRep(k,a,b){try{const quien=[a.u||'Administrador',b.u||'Administrador'];const d=document.createElement('div');d.style.cssText='position:fixed;left:10px;right:10px;top:10px;z-index:99;background:#b91c1c;color:#fff;border-radius:12px;padding:12px 14px;font-weight:600;box-shadow:0 4px 18px #0005';
  d.textContent='⚠ REPETIDA: '+gfull(k)+' la escanearon '+(quien[0]===quien[1]?'2 veces ('+quien[0]+')':quien[0]+' y '+quien[1]);d.onclick=()=>d.remove();document.body.append(d);setTimeout(()=>d.remove(),8000);navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}}
 async function psPoll(){if(PSY.run){PSY.otra=true;return}PSY.run=true;PSY.otra=false;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text());PSY.ult=Date.now();
@@ -1387,7 +1388,7 @@ async function psPoll(){if(PSY.run){PSY.otra=true;return}PSY.run=true;PSY.otra=f
   else if(ev.a==='ug'&&S.g[ev.k]){delete S.g[ev.k];c=true}
   else if(ev.a==='e'&&!S.ent[ev.l]){S.ent[ev.l]=ev.t;c=true}else if(ev.a==='ue'&&S.ent[ev.l]){delete S.ent[ev.l];c=true}
   else if(ev.a==='r'&&(S.rep[ev.k]||0)<ev.n){S.rep[ev.k]=ev.n;c=true}
-  if(c){pSet(ev.f,S);ch=true}}}catch(e){}finally{PSY.run=false}if(ch)pintaPrep();if(PSY.otra){PSY.otra=false;setTimeout(psPoll,0)}}
+  if(c){pSet(ev.f,S);ch=true}}}catch(e){}finally{PSY.run=false}if(ch){pintaPrep();try{ESC&&ESC.pintaRes&&ESC.pintaRes()}catch(e){}}if(PSY.otra){PSY.otra=false;setTimeout(psPoll,0)}}
 setInterval(()=>{if(!document.hidden&&$('rPrep')&&!$('rPrep').hidden)psPoll()},5000);
 setTimeout(async()=>{try{const t=await psTopic();if(!t)return;let bo=30000,tp=0;const ab=()=>{try{try{PSY.es&&PSY.es.close()}catch(e){}const es=new EventSource('https://ntfy.sh/'+t+'/sse');PSY.es=es;es.onopen=()=>{bo=30000};es.onmessage=()=>{clearTimeout(tp);tp=setTimeout(psPoll,30)};es.onerror=()=>{if(PSY.es!==es)return;try{es.close()}catch(e){}setTimeout(ab,bo);bo=Math.min(bo*2,600000)}}catch(e){}};ab();document.addEventListener('visibilitychange',()=>{if(!document.hidden){bo=30000;ab();psPoll()}})}catch(e){}},2500);
 /* ---------- manifiesto de salida (PDF con las guías escaneadas) ---------- */
