@@ -1362,20 +1362,20 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 10:30';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 10:45';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
-let psF=false,psBo=2000,psT=0,psOtra=false;
-async function psFlush(){if(psF){psOtra=true;return}psF=true;psOtra=false;clearTimeout(psT);try{const t=await psTopic();if(!t)return;for(;;){const Q=LS.get('psOut',[]);if(!Q.length){psBo=2000;break}const x=Q[0];
-  const r=await fetch('https://ntfy.sh/'+t,{method:'POST',body:JSON.stringify(await uCifra(x.ev))});if(!r.ok)throw new Error('HTTP '+r.status);
+let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
+async function psFlush(){if(psF&&Date.now()-psFT<20000){psOtra=true;return}psF=true;psFT=Date.now();psOtra=false;clearTimeout(psT);try{const t=await psTopic();if(!t)return;for(;;){const Q=LS.get('psOut',[]);if(!Q.length){psBo=2000;break}const x=Q[0];
+  const r=await psTmo(fetch('https://ntfy.sh/'+t,{method:'POST',body:JSON.stringify(await uCifra(x.ev))}),10000);if(!r.ok)throw new Error('HTTP '+r.status);
   LS.set('psOut',LS.get('psOut',[]).filter(y=>y.i!==x.i))}try{const v=$('rpVivo');if(v)pintaPrep()}catch(e){}}
  catch(e){psT=setTimeout(psFlush,psBo);window.PSNEXT=Date.now()+psBo;psBo=Math.min(psBo*2,15000)}finally{psF=false;if(psOtra){psOtra=false;setTimeout(psFlush,0)}}}
 window.PSPEND=()=>{const Q=LS.get('psOut',[]);return Q.length?{n:Q.length,t:Q[0].t}:null};
 document.addEventListener('visibilitychange',()=>{if(LS.get('psOut',[]).length){psBo=2000;psFlush()}if(!document.hidden)psPoll()});
-window.addEventListener('online',()=>{psBo=2000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&!psF&&Date.now()>(window.PSNEXT||0))psFlush()},4000);setTimeout(psFlush,3000);
+window.addEventListener('online',()=>{psBo=2000;psFlush()});setInterval(()=>{if(LS.get('psOut',[]).length&&(!psF||Date.now()-psFT>20000)&&Date.now()>(window.PSNEXT||0))psFlush()},4000);setTimeout(psFlush,3000);
 function psAvisoRep(k,a,b){try{const quien=[a.u||'Administrador',b.u||'Administrador'];const d=document.createElement('div');d.style.cssText='position:fixed;left:10px;right:10px;top:10px;z-index:99;background:#b91c1c;color:#fff;border-radius:12px;padding:12px 14px;font-weight:600;box-shadow:0 4px 18px #0005';
  d.textContent='⚠ REPETIDA: '+gfull(k)+' la escanearon '+(quien[0]===quien[1]?'2 veces ('+quien[0]+')':quien[0]+' y '+quien[1]);d.onclick=()=>d.remove();document.body.append(d);setTimeout(()=>d.remove(),8000);navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}}
-async function psPoll(){if(PSY.run){PSY.otra=true;return}PSY.run=true;PSY.otra=false;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text());PSY.ult=Date.now();
+async function psPoll(){if(PSY.run&&Date.now()-(PSY.rt||0)<20000){PSY.otra=true;return}PSY.run=true;PSY.rt=Date.now();PSY.otra=false;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await psTmo(fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text()),12000);PSY.ult=Date.now();
  for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;PSY.since=m.id;let ev;try{ev=await uDescifra(JSON.parse(m.message))}catch(e){continue}
   if(ev.a==='cx'||ev.a==='ucx'){const L=LS.get('canceladasApp',[]);const i=L.findIndex(x=>x.id===ev.id);if(ev.a==='cx'&&i<0){L.push({id:ev.id,g:ev.g,n:ev.n,t:ev.t,app:true,u:ev.u});LS.set('canceladasApp',L);ch=true}else if(ev.a==='ucx'&&i>=0){L.splice(i,1);LS.set('canceladasApp',L);ch=true}continue}
   const S=pGet(ev.f);let c=false;const tSrv=(m.time||0)*1000;
@@ -1389,7 +1389,7 @@ async function psPoll(){if(PSY.run){PSY.otra=true;return}PSY.run=true;PSY.otra=f
   else if(ev.a==='e'&&!S.ent[ev.l]){S.ent[ev.l]=ev.t;c=true}else if(ev.a==='ue'&&S.ent[ev.l]){delete S.ent[ev.l];c=true}
   else if(ev.a==='r'&&(S.rep[ev.k]||0)<ev.n){S.rep[ev.k]=ev.n;c=true}
   if(c){pSet(ev.f,S);ch=true}}}catch(e){}finally{PSY.run=false}if(ch){pintaPrep();try{ESC&&ESC.pintaRes&&ESC.pintaRes()}catch(e){}}if(PSY.otra){PSY.otra=false;setTimeout(psPoll,0)}}
-setInterval(()=>{if(!document.hidden&&$('rPrep')&&!$('rPrep').hidden)psPoll()},5000);
+setInterval(()=>{if(!document.hidden&&(ESC||($('rPrep')&&!$('rPrep').hidden)))psPoll()},3000);
 setTimeout(async()=>{try{const t=await psTopic();if(!t)return;let bo=30000,tp=0;const ab=()=>{try{try{PSY.es&&PSY.es.close()}catch(e){}const es=new EventSource('https://ntfy.sh/'+t+'/sse');PSY.es=es;es.onopen=()=>{bo=30000};es.onmessage=()=>{clearTimeout(tp);tp=setTimeout(psPoll,30)};es.onerror=()=>{if(PSY.es!==es)return;try{es.close()}catch(e){}setTimeout(ab,bo);bo=Math.min(bo*2,600000)}}catch(e){}};ab();document.addEventListener('visibilitychange',()=>{if(!document.hidden){bo=30000;ab();psPoll()}})}catch(e){}},2500);
 /* ---------- manifiesto de salida (PDF con las guías escaneadas) ---------- */
 const MANC=new Map();
