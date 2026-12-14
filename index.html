@@ -1151,7 +1151,10 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
  if(S.fuera.length){const d=el('div','dv mal');d.append(el('div','c',S.fuera.length+(S.fuera.length===1?' guía escaneada no es':' guías escaneadas no son')+' de estos lotes'),el('div','p',S.fuera.map(gfull).join(', ')));const bb=el('div','b');const c=el('button','sm','Limpiar');c.onclick=()=>{const S2=pGet(f);S2.fuera=[];pSet(f,S2);pintaPrep()};bb.append(c);d.append(bb);P.append(d)}
  const bT=el('button','pri','Terminar verificación');bT.style.cssText='width:100%;min-height:46px;margin-top:8px;background:#1f8a4c;border-color:#1f8a4c';bT.disabled=!pend.length;bT.onclick=terminaPrep;
  const bN=el('button','sm','Actualizar lotes');bN.style.marginTop='8px';bN.onclick=async()=>{bN.disabled=true;bN.textContent='Buscando…';try{await cargaPrep()}catch(e){}pintaPrep()};
- P.append(bT,bN);if(res)P.append(res);
+ const bZ=el('button','sm','Empezar de nuevo (escaneo desde 0)');bZ.style.cssText='margin-top:8px;margin-left:6px;color:var(--stop);border-color:#fecaca';
+ bZ.onclick=()=>{if(!confirm('¿Empezar la verificación de nuevo desde 0?\n\nSe borran TODOS los escaneos del '+fd2(f)+' ('+N(esc)+' guías) y las entregas marcadas, en todos los teléfonos.\nEl Registro de verificaciones se conserva.'))return;
+  const S2=pGet(f);S2.g={};S2.rep={};S2.fuera=[];S2.ent={};S2.rx={};S2.reset=Date.now();pSet(f,S2);psPub({a:'reset',f,t:S2.reset});pintaPrep();try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}};
+ P.append(bT,bN,bZ);if(res)P.append(res);
  const mansSueltos=S.mans.filter(m=>!S.ver.some(v=>v.man===m.t));
  const VV=S.ver.concat(mansSueltos.map(m=>{const nmB=b=>b.batchNumber||'Lote';const esc=Object.values(S.g).filter(x=>x.t<=m.t).length;const comp=[],parc=[];
    PL.forEach(b=>{const gs=LOTC.get(b.id).gs;const fal=gs.filter(g=>!(S.g[g.k]&&S.g[g.k].t<=m.t));if(!fal.length)comp.push([nmB(b),gs.length]);else if(fal.length<gs.length)parc.push([nmB(b),fal.map(g=>g.c+(g.p?' · '+g.p:''))])});
@@ -1348,7 +1351,7 @@ if(UID){const st=document.createElement('style');st.textContent='body.uCol #oX,b
  uOv('Verificando tu acceso…');uCheck(true);setInterval(()=>uCheck(false),300000);new MutationObserver(()=>{clearTimeout(window._roT);window._roT=setTimeout(roFix,150)}).observe(document.body,{subtree:true,childList:true})}
 else uPanel();
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 09:50';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 10:00';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=5000,psT=0;
@@ -1364,7 +1367,9 @@ function psAvisoRep(k,a,b){try{const quien=[a.u||'Administrador',b.u||'Administr
 async function psPoll(){if(PSY.run){PSY.otra=true;return}PSY.run=true;PSY.otra=false;let ch=false;try{const t=await psTopic();if(!t)return;const txt=await fetch('https://ntfy.sh/'+t+'/json?poll=1&since='+PSY.since).then(r=>r.text());PSY.ult=Date.now();
  for(const l of txt.split('\n')){if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.event!=='message')continue;PSY.since=m.id;let ev;try{ev=await uDescifra(JSON.parse(m.message))}catch(e){continue}
   if(ev.a==='cx'||ev.a==='ucx'){const L=LS.get('canceladasApp',[]);const i=L.findIndex(x=>x.id===ev.id);if(ev.a==='cx'&&i<0){L.push({id:ev.id,g:ev.g,n:ev.n,t:ev.t,app:true,u:ev.u});LS.set('canceladasApp',L);ch=true}else if(ev.a==='ucx'&&i>=0){L.splice(i,1);LS.set('canceladasApp',L);ch=true}continue}
-  const S=pGet(ev.f);let c=false;
+  const S=pGet(ev.f);let c=false;const tSrv=(m.time||0)*1000;
+  if(ev.a==='reset'){if(!S.reset||S.reset<ev.t){S.g={};S.rep={};S.fuera=[];S.ent={};S.rx={};S.reset=ev.t;c=true}}else
+  if(S.reset&&['g','r','e','ug','ue'].includes(ev.a)&&(ev.t||tSrv+999)<S.reset){}else
   if(ev.a==='v'){if(ev.v&&!S.ver.some(x=>x.t===ev.v.t)){S.ver.push(ev.v);S.ver.sort((a,b)=>a.t-b.t);c=true}}else
   if(ev.a==='m'){if(!S.mans.some(x=>x.t===ev.t)){S.mans.push({t:ev.t,keys:ev.keys,u:ev.u});ev.keys.forEach(k=>S.man[k]=ev.t);c=true}}else
   if(ev.a==='g'&&!S.g[ev.k]){S.g[ev.k]={l:ev.l,t:ev.t,u:ev.u};c=true}
