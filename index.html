@@ -180,7 +180,7 @@ function planDevol(D,X){const K=X.key;
  const BL=["RESVERATROL PLUS","DEOS","Neurazenx","HGH de CareMakersLab","Moringa","URO PROBIOTIC","FUNRICH JOINT HEALTH","Whitening Skin","Enzimas Digestivas","Glicopill","COLLAGEN PEPTIDES","Clearstem","Candida Cleanse","Woman Curves","Rainbow Light Mens One","HEM HERO","15 Day Cleanse","RHODIOLA ROSEA","DHT Blocker","Rainbow Light Womens One","Rainbow Light Womens One Multivitamínico Completo para Mujer","Ethiopian Black Seed Oil"];
  const NG=["NAD SELERB","MAGNESIUM 12IN1 COMPLEX","Testo Ultra Blu e Special Edition","MegaRed","CORTISOL CALM","NAD Resveratrol","HAIR GROWTH","Liver Cleanse Detox","Drenaje Linfático","Selerb Metaburn X60","AHCC Kinoko Platinum","Blvck Shilajit X60","Nad Pro Max"];
  const KB=new Set(BL.map(K)),KN=new Set(NG.map(K));
- const destino=p=>{const k=K(p);if(KB.has(k))return['CAPSULA BOTE BLANCO'];if(KN.has(k))return['CAPSULA BOTE NEGRO'];if(k===K('COMBO PRAST ATE HEALTH NITRIC OXIDE'))return['Prostate Health','Nitric Oxide'];if(k===K('PRAST ATE HEALTH')||k===K('PROSTATE HEALTH'))return['Prostate Health'];return X.invk[k]?[X.invk[k]]:null};
+ const destino=p=>{const k=K(p);const CX=window.CAPS;if(KB.has(k)||(CX&&CX.b.some(x=>K(x)===k)))return['CAPSULA BOTE BLANCO'];if(KN.has(k)||(CX&&CX.n.some(x=>K(x)===k)))return['CAPSULA BOTE NEGRO'];if(k===K('COMBO PRAST ATE HEALTH NITRIC OXIDE'))return['Prostate Health','Nitric Oxide'];if(k===K('PRAST ATE HEALTH')||k===K('PROSTATE HEALTH'))return['Prostate Health'];return X.invk[k]?[X.invk[k]]:null};
  const filas=[],inv=[],ok={},mal={},sin={},noenc=[],dup=[],inc={},cxr={};const seen=new Set();const add=(o,k,v)=>o[k]=(o[k]||0)+v;
  for(const it of D){const c=it.c;if(seen.has(c))continue;seen.add(c);if(X.dev.has(c)){dup.push(c);continue}
   if(it.w){const wn=String(it.wn||'').trim();filas.push([c,'PRODUCTO INCORRECTO'+(wn?' (vino: '+wn+')':'')]);const sw=X.sal[c]||[];if(!sw.length)noenc.push(c);sw.forEach(([p,q])=>add(inc,p,q));continue}
@@ -497,14 +497,14 @@ async function xl(){if(xlOn)return;xlOn=true;const st=$('xS');if(st)st.textConte
    const n0=String(Dd&&Dd.v!=null?Dd.v:'(sin producto)').replace(/\s+/g,' ').trim();const n=canon[nk(n0)]||n0;const k=ip(n);x.pr[k]=(x.pr[k]||0)+q}
   const S=n=>sal[n.toLowerCase()]||0,sum=a=>a.reduce((s,x)=>s+S(x),0);
   const BLANCO=["RESVERATROL PLUS","DEOS","Neurazenx","HGH de CareMakersLab","Moringa","URO PROBIOTIC","FUNRICH JOINT HEALTH","Whitening Skin","Enzimas Digestivas","Glicopill","COLLAGEN PEPTIDES","Clearstem","Candida Cleanse","Woman Curves","Rainbow Light Mens One","HEM HERO","15 Day Cleanse","RHODIOLA ROSEA","DHT Blocker","Rainbow Light Womens One","Rainbow Light Womens One Multivitamínico Completo para Mujer","Ethiopian Black Seed Oil"];
-  const NEGRO=["NAD SELERB","MAGNESIUM 12IN1 COMPLEX","Testo Ultra Blu e Special Edition","MegaRed","CORTISOL CALM","NAD Resveratrol","HAIR GROWTH","Liver Cleanse Detox","Drenaje Linfático","Selerb Metaburn X60","AHCC Kinoko Platinum","Blvck Shilajit X60"];window.CAPS={b:BLANCO,n:NEGRO};
+  const NEGRO=["NAD SELERB","MAGNESIUM 12IN1 COMPLEX","Testo Ultra Blu e Special Edition","MegaRed","CORTISOL CALM","NAD Resveratrol","HAIR GROWTH","Liver Cleanse Detox","Drenaje Linfático","Selerb Metaburn X60","AHCC Kinoko Platinum","Blvck Shilajit X60"];const capsX=k=>{try{const o=JSON.parse(localStorage.getItem('capsExtra')||'{}');return Array.isArray(o[k])?o[k]:[]}catch(e){return[]}};const lc=s=>String(s).toLowerCase().trim();const BL2=()=>BLANCO.concat(capsX('b')).filter((x,i,a)=>a.findIndex(y=>lc(y)===lc(x))===i&&!capsX('n').some(y=>lc(y)===lc(x)&&!BLANCO.some(z=>lc(z)===lc(y)))),NG2=()=>NEGRO.concat(capsX('n')).filter((x,i,a)=>a.findIndex(y=>lc(y)===lc(x))===i);window.CAPS={get b(){return BL2()},get n(){return NG2()}};
   const hoyK=f2(new Date()),hp=days[hoyK]?days[hoyK].pr:{};
   const calc=ex=>{ex=ex||{};const S=n=>(sal[n.toLowerCase()]||0)+(ex[n.toLowerCase()]||0),sum=a=>a.reduce((s,x)=>s+S(x),0),nN=nadNew+(ex['nad pro max']||0);
   return IV.map(([a,ini])=>{const al=a.toLowerCase().trim();let s;
-   if(al==='capsula bote blanco')s=ini-sum(BLANCO);else if(al==='capsula bote negro')s=ini-sum(NEGRO)-nN;else if(al==='nad pro max')s=ini-nadOld;
+   if(al==='capsula bote blanco')s=ini-sum(BL2());else if(al==='capsula bote negro')s=ini-sum(NG2())-nN;else if(al==='nad pro max')s=ini-nadOld;
    else if(al==='prostate health')s=ini-S('PROSTATE HEALTH')-S('PRAST ATE HEALTH')-S('COMBO PRAST ATE HEALTH NITRIC OXIDE');
    else if(al==='nitric oxide')s=ini-S('Nitric Oxide')-S('COMBO PRAST ATE HEALTH NITRIC OXIDE');else s=ini-S(a);
-   const n=a.trim();return[n,s,ini,pi[n]!=null?(hp[pi[n]]||0):0]}).sort((a,b)=>a[1]-b[1])};
+   const n=a.trim();return[n,s,ini,pi[n]!=null?(hp[pi[n]]||0):0]}).filter(r=>!capsX('b').concat(capsX('n')).some(x=>lc(x)===lc(r[0])&&!['capsula bote blanco','capsula bote negro'].includes(lc(r[0])))).sort((a,b)=>a[1]-b[1])};
   const iv=calc();window.INVF=calc;
   const d={};for(const[k,v]of Object.entries(days))d[k]=[v.g.size,v.u,Object.fromEntries(Object.entries(v.pq).map(([a,b])=>[a,[b[0].size,b[1]]])),Object.entries(v.pr).map(([i,q])=>[+i,q])];
   D.h={P,d};D.inv={a:Date.now(),i:iv};try{localStorage.setItem('xlCache',JSON.stringify({h:D.h,inv:D.inv}))}catch(e){}xlT=Date.now();window.XLCODES=new Set(Object.values(days).flatMap(v=>[...v.g]));window.dispatchEvent(new Event('xlcodes'));try{const KEY=s=>String(s==null?'':s).normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -512,7 +512,7 @@ async function xl(){if(xlOn)return;xlOn=true;const st=$('xS');if(st)st.textConte
  const best={};for(const k in cnt)best[k]=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1])[0][0];
  const invk={};IV.forEach(r=>invk[KEY(r[0])]=r[0].trim());
  const wdv=wb.Sheets['DEVOLUCIONES'];const dev=new Set();if(wdv&&wdv['!ref']){const rd=U.decode_range(wdv['!ref']);for(let R=1;R<=rd.e.r;R++){const B=cv(wdv,R,1);if(B&&B.v!=null&&B.v!=='')dev.add(String(B.v).trim())}}
- window.XLWB=wb;window.XLD={sal:salm,cxl,dev,invk,key:KEY,caps:new Set([...BLANCO,...NEGRO].map(KEY)),name:n=>{const k=KEY(n);return invk[k]||best[k]||n}};window.dispatchEvent(new Event('xlcodes'))}catch(e){console.error('XLD',e)}
+ window.XLWB=wb;window.XLD={sal:salm,cxl,dev,invk,key:KEY,get caps(){return new Set([...BL2(),...NG2()].map(KEY))},name:n=>{const k=KEY(n);return invk[k]||best[k]||n}};window.dispatchEvent(new Event('xlcodes'))}catch(e){console.error('XLD',e)}
 
   const sv=$('sD').value;$('sD').innerHTML='';salidas();if(sv&&d[sv]){$('sD').value=sv;salidas()}inv();
   if(st)st.textContent='✓ Excel en vivo (OneDrive) · leído '+new Date().toLocaleTimeString('es-HN',{hour:'numeric',minute:'2-digit'})}
@@ -1365,7 +1365,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='14/12 18:40';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='15/12 17:00';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
@@ -1638,6 +1638,19 @@ function entrada(pre){const H=hoja('Entrada de mercadería');const w=H.w;w.appen
   if(!movs.length){alert('Agrega al menos un producto');return}
   if(!confirm('¿Registrar esta entrada?\n\n'+movs.map(m=>'+'+m.q+'  '+m.p+(m.nuevo?' (nuevo)':'')).join('\n')))return;ok.disabled=true;envia(movs,out);ok.textContent='Listo';setTimeout(()=>{H.cerrar();toast('Entrada registrada en la app · enviando al Excel')},900)}}
 /* ---- PRODUCTO NUEVO ---- */
+function botes(){const H=hoja('Botes blanco y negro');const w=H.w;
+ w.append(el('p','p','Para productos en cápsulas que se llenan en bote blanco o negro: lo que sale de ese producto se descuenta de CAPSULA BOTE BLANCO o CAPSULA BOTE NEGRO, al instante en la app (despachos, inventario, devoluciones) y en el Excel.'));
+ w.append(lbl('Producto (nombre igual que en Drop)'));const pP=campoProd();w.append(pP);
+ const r=el('div','row');r.style.marginTop='8px';const bB=el('button','pri','Va en bote blanco'),bN=el('button','','Va en bote negro');bB.style.minHeight=bN.style.minHeight='46px';r.append(bB,bN);w.append(r);
+ const out=el('p','msg');w.append(out);const L=el('div','card');L.style.marginTop='10px';w.append(L);
+ const capsE=()=>{const o=LS.get('capsExtra',{});return{b:Array.isArray(o.b)?o.b:[],n:Array.isArray(o.n)?o.n:[]}};
+ const pinta=()=>{L.innerHTML='';const C=window.CAPS||{b:[],n:[]},E=capsE();const blo=(t,a,bt)=>{L.append(el('b',null,t+' ('+a.length+')'));a.slice().sort((x,y)=>x.localeCompare(y)).forEach(n=>{const b=el('div','bar');const tt=el('div','t');tt.append(el('span',null,n));const ex=E[bt].some(x=>KEY(x)===KEY(n));if(ex)tt.append(el('span','tag','agregado'));b.append(tt);if(ex){const q=el('button','sm','Quitar');q.style.marginTop='6px';q.onclick=()=>asigna(n,'x');b.append(q)}L.append(b)})};
+  blo('Bote blanco',C.b,'b');const sp=el('div');sp.style.height='10px';L.append(sp);blo('Bote negro',C.n,'n')};
+ const asigna=async(nom,bt)=>{const p=String(nom||'').trim();if(!p){pP.focus();return}if(!puede()){alert('No tienes permiso para cambiar el inventario.');return}
+  const f=fila(p);const nm=f?f[0]:p;const E=capsE();E.b=E.b.filter(x=>KEY(x)!==KEY(nm));E.n=E.n.filter(x=>KEY(x)!==KEY(nm));if(bt==='b')E.b.push(nm);else if(bt==='n')E.n.push(nm);LS.set('capsExtra',E);refresca();pinta();pP.value='';
+  const dest=bt==='b'?'CAPSULA BOTE BLANCO':bt==='n'?'CAPSULA BOTE NEGRO':'su propio inventario';out.textContent=nm+' ahora se descuenta de '+dest+' en la app. Pasando al Excel…';
+  try{const job='xl_caps_'+Date.now().toString(36);const r=await window.manda(new TextEncoder().encode(JSON.stringify({tipo:'caps',nombre:nm,bote:bt})),job,'xl:'+job,180000);out.textContent=nm+' → '+dest+'. Excel: '+(r?r.split(':').slice(2).join(':'):'la computadora lo hará al recibirlo')}catch(e){out.textContent=nm+' → '+dest+' (en la app). El Excel se actualiza cuando la computadora lo reciba.'}};
+ bB.onclick=()=>asigna(pP.value,'b');bN.onclick=()=>asigna(pP.value,'n');pinta()}
 function nuevoProd(){const H=hoja('Producto nuevo');const w=H.w;w.append(lbl('Nombre (igual que en Drop, para que se descuente solo)'));const n=inp('Nombre del producto');w.append(n);
  w.append(lbl('Cantidad que hay ahora'));const r=el('div','row');const q=inp('0','number');const cam=el('button','sm','Contar con cámara');cam.onclick=async()=>{const v=await contar({titulo:n.value||'Producto nuevo',prod:n.value});if(v!=null)q.value=v};r.append(q,cam);w.append(r);
  w.append(lbl('Mínimo (avisa cuando quede menos)'));const mn=inp('Ej. 50','number');w.append(mn);
@@ -1705,7 +1718,7 @@ function pintaPend(){const P=$('ivPend');if(!P)return;const p=PEND.filter(m=>!m.
 function monta(){const S=$('pI');if(!S||$('ivBar'))return;const bar=el('div');bar.id='ivBar';
  const r1=el('div','row');const B=(t,f,pri)=>{const b=el('button',pri?'pri':'',t);b.onclick=f;b.style.minHeight='44px';return b};
  const be=B('Entrada de mercadería',()=>entrada(),1),bc=B('Conteo físico',conteo),bk=B('Contar con cámara',async()=>{const n=await contar({titulo:'Contar productos'});if(n!=null)alert('Contaste '+n+' productos.')});r1.append(be,bc);const r2=el('div','row');r2.style.marginTop='8px';
- r2.append(bk,B('Producto nuevo',nuevoProd));const r3=el('div','row');r3.style.marginTop='8px';r3.append(B('Movimientos',historial),B('Qué pedir',pedir),B('Exportar',exportar));
+ r2.append(bk,B('Producto nuevo',nuevoProd),B('Botes blanco / negro',botes));const r3=el('div','row');r3.style.marginTop='8px';r3.append(B('Movimientos',historial),B('Qué pedir',pedir),B('Exportar',exportar));
  const kp=el('div','kp');kp.id='ivKP';kp.style.gridTemplateColumns='repeat(4,1fr)';
  const fl=el('div');fl.className='ivF';fl.style.cssText='display:flex;gap:4px;margin:8px 0';[['todos','Todos'],['bajo','Bajos'],['agot','Agotados'],['pedir','Por pedir']].forEach(([k,t])=>{const b=el('button','sm',t);b.dataset.k=k;b.style.flex='1';b.onclick=()=>{FIL=k;fl.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x.dataset.k===k));refresca()};b.setAttribute('aria-selected',k===FIL);fl.append(b)});
  const pend=el('div','dv pen');pend.id='ivPend';pend.hidden=true;
@@ -1809,7 +1822,7 @@ window.addEventListener('nube',e=>{if(e.detail&&e.detail.includes('invPend')){PE
    Cada dispositivo publica una copia cifrada (AES-GCM, clave derivada del código de impresora) en ntfy
    (tema <canal>-sync). Los demás la reciben, la mezclan por fecha de cada dato y la guardan.
    La computadora guarda la última copia y la vuelve a publicar cada 2 h para que nunca se pierda. */
-(()=>{const SK={ghTok:'v',gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',pedExtra:'v',pedOcultos:'v',prodEnv:'s',canceladasApp:'l',devol:'l',editOf:'v',hist:'v',probProd:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
+(()=>{const SK={ghTok:'v',gmKey:'v',gmBloq:'v',camEnt:'v',camModo2:'v',cierres:'v',cierreDia:'v',lotesWA:'s',lotesUnidos:'l',waDesde:'v',invPend:'l',invConteo:'v',invUmb:'v',invObj:'v',pedExtra:'v',pedOcultos:'v',capsExtra:'v',prodEnv:'s',canceladasApp:'l',devol:'l',editOf:'v',hist:'v',probProd:'v',docLote:'v',rolloPC:'v',rollo2:'v'};
  const RECARGA=new Set(['devol','hist','editOf','rolloPC']);
  const hs=s=>{s=s==null?'∅':String(s);let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h.toString(36)+':'+s.length};
  const vacio=r=>r==null||r===''||r==='[]'||r==='{}'||r==='null'||r==='""';
