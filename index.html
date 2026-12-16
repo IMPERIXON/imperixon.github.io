@@ -1365,7 +1365,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='15/12 18:00';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='16/12 12:00';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
@@ -1632,11 +1632,58 @@ function entrada(pre){const H=hoja('Entrada de mercadería');const w=H.w;w.appen
   const del=el('button','sm','Quitar');del.onclick=()=>{c.remove();lineas.splice(lineas.indexOf(o),1)};r.append(q,cam);c.append(p,r);if(lineas.length){del.style.marginTop='6px';c.append(del)}const o={p,q};lineas.push(o);L.append(c);return o};
  linea(pre);const mas=el('button','sm','+ Agregar otro producto');mas.onclick=()=>linea();w.append(mas);
  w.append(lbl('Nota (proveedor, factura, de dónde viene)'));const nota=inp('Ej. Proveedor X · factura 1234');w.append(nota);
+ const dck=el('input');dck.type='checkbox';dck.checked=!!localStorage.getItem('dropTok');dck.style.cssText='width:auto;min-height:0;margin-right:8px';const dlb=el('label','p');dlb.style.cssText='display:flex;align-items:center;margin-top:12px';dlb.append(dck,document.createTextNode('Agregar también al inventario de Drop (te pregunta si se privatiza y a quién)'));w.append(dlb);
  const ok=el('button','pri','Registrar entrada');ok.style.cssText='width:100%;margin-top:14px;min-height:46px';const out=el('p','msg');w.append(ok,out);
  ok.onclick=async()=>{const movs=[];const conoc=new Set(filas().map(r=>KEY(r[0])));for(const l of lineas){const p=l.p.value.trim(),q=parseInt(l.q.value,10);if(!p&&!l.q.value)continue;if(!p){alert('Falta el producto');return}if(!(q>0)){alert('Cantidad no válida para '+p);return}
    let nuevo=false;if(!conoc.has(KEY(p))){if(!confirm('"'+p+'" no existe en el inventario. ¿Crearlo como producto nuevo?'))return;nuevo=true}movs.push({t:'ENTRADA',p,q,nota:nota.value.trim(),nuevo})}
   if(!movs.length){alert('Agrega al menos un producto');return}
-  if(!confirm('¿Registrar esta entrada?\n\n'+movs.map(m=>'+'+m.q+'  '+m.p+(m.nuevo?' (nuevo)':'')).join('\n')))return;ok.disabled=true;envia(movs,out);ok.textContent='Listo';setTimeout(()=>{H.cerrar();toast('Entrada registrada en la app · enviando al Excel')},900)}}
+  if(!confirm('¿Registrar esta entrada?\n\n'+movs.map(m=>'+'+m.q+'  '+m.p+(m.nuevo?' (nuevo)':'')).join('\n')))return;ok.disabled=true;envia(movs,out);ok.textContent='Listo';const aDrop=dck.checked;setTimeout(()=>{H.cerrar();toast('Entrada registrada en la app · enviando al Excel');if(aDrop)dropPaso(movs)},700)}}
+/* ---- 16/12 AGREGAR A DROP (después de registrar una entrada) ----
+   Drop: POST /products/<id>/stock-movements {type:'IN'|'OUT',quantity,description} cambia el inventario general;
+   PUT /products/<id>/exclusive-sellers {exclusiveSellers:[{sellerId,variantId,quantity,price,active}]} fija lo privatizado de cada vendedor (lo toma del general). */
+const DAPI='https://api.soydrop.com';const dtok=()=>{try{return localStorage.getItem('dropTok')}catch(e){return null}};
+const dget=async p=>{const r=await fetch(DAPI+p,{headers:{Authorization:'Bearer '+dtok()}});if(r.status===401)throw new Error('la sesión de Drop venció: entra otra vez en la pestaña Drop');if(!r.ok)throw new Error('Drop respondió '+r.status);return r.json()};
+const dsend=async(m,p,b)=>{const r=await fetch(DAPI+p,{method:m,headers:{Authorization:'Bearer '+dtok(),'Content-Type':'application/json'},body:JSON.stringify(b)});const t=await r.text();if(!r.ok){let msg=t;try{const j=JSON.parse(t);msg=Array.isArray(j.message)?j.message[0]:(j.message||t)}catch(e){}throw new Error(String(msg).slice(0,160))}return t};
+let DPROD=null,DSEL=null;
+async function dprods(){if(DPROD&&Date.now()-DPROD.t<120e3)return DPROD.a;let a=[];for(let pg=1;pg<=6;pg++){const j=await dget('/products?page='+pg+'&limit=100');const ps=(j.products&&j.products.products)||[];a=a.concat(ps);if(ps.length<100)break}DPROD={t:Date.now(),a};return a}
+const DSELK=[['6a9efea0456557b15951d9bb','Ofertas HN'],['6adf6abeb1fea5da995413f4','AteleaHn'],['6aab006d98e0c61a89c28a81','Honduras en Linea'],['6a468569b5a46c5d36071ec1','Tienda Online Hon'],['6ae26a488b2da75d954e4d2a','ABO Honduras']];
+async function dsellers(){if(DSEL)return DSEL;const m=new Map(DSELK);(await dprods()).forEach(p=>(p.exclusiveSellers||[]).forEach(s=>{if(s.sellerId)m.set(s.sellerId,s.sellerName||m.get(s.sellerId)||s.sellerId)}));
+ try{const f=x=>x.toISOString().slice(0,10);const d1=f(new Date()),d0=f(new Date(Date.now()-45*864e5));for(let pg=1;pg<=10;pg++){const j=await dget('/orders?page='+pg+'&limit=100&dateFrom='+d0+'&dateTo='+d1);const os=(j.data&&j.data.orders)||[];os.forEach(o=>{const s=o.seller;if(s&&s.sellerId&&!m.has(s.sellerId))m.set(s.sellerId,s.name||s.sellerId)});if(os.length<100)break}}catch(e){}
+ DSEL=[...m].map(([id,n])=>({id,n})).sort((a,b)=>a.n.localeCompare(b.n));return DSEL}
+function dropPaso(movs){const H=hoja('Agregar a Drop');const w=H.w;
+ if(!dtok()){w.append(el('p','p','Este dispositivo no tiene la sesión de Drop. Entra a Drop en la pestaña Drop y vuelve a intentarlo.'));return}
+ w.append(el('p','p','La entrada ya quedó en la app. Revisa cada producto y toca "Guardar en Drop".'));const st=el('p','msg','Cargando productos y vendedores de Drop…');w.append(st);
+ (async()=>{let ps,ss;try{[ps,ss]=await Promise.all([dprods(),dsellers()])}catch(e){st.textContent='No se pudo leer Drop: '+e.message;return}st.textContent='';const its=[];
+  for(const m of movs){const c=el('div','card');c.style.cssText='padding:10px 12px;margin-top:10px';w.append(c);c.append(el('b',null,'+'+m.q+'  '+m.p));
+   const ck=el('input');ck.type='checkbox';ck.style.cssText='width:auto;min-height:0;margin-right:8px';const lb=el('label','p');lb.style.cssText='display:flex;align-items:center;margin:6px 0';lb.append(ck,document.createTextNode('Sumar a Drop'));c.append(lb);
+   const cands=ps.filter(x=>KEY(x.name)===KEY(m.p)||KEY(x.sku)===KEY(m.p));const resto=ps.filter(x=>!cands.includes(x)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+   const sp=el('select');if(!cands.length){const o=el('option',null,'— Elige el producto en Drop —');o.value='';sp.append(o)}[...cands,...resto].forEach(x=>{const o=el('option',null,x.name+(x.sku&&x.sku!==x.name?' · '+x.sku:''));o.value=x.id;sp.append(o)});ck.checked=!!cands.length;c.append(lbl('Producto en Drop'),sp);
+   const info=el('p','p','');c.append(info);
+   const pr=el('select');[['no','No, queda en el inventario general'],['si','Sí, privatizar para un vendedor']].forEach(([v,t])=>{const o=el('option',null,t);o.value=v;pr.append(o)});c.append(lbl('¿Se privatiza?'),pr);
+   const box=el('div');c.append(box);const ssel=el('select');const qp=inp('Cantidad a privatizar','number');qp.value=m.q;const pz=inp('Precio para este vendedor (L)','number');const pzl=lbl('Precio para este vendedor (nuevo en este producto)');
+   box.append(lbl('Vendedor'),ssel,lbl('Cantidad a privatizar'),qp,pzl,pz);const out=el('p','msg');c.append(out);
+   const it={m,c,ck,sp,pr,ssel,qp,pz,out,ex:[],prod:null};its.push(it);
+   const pinta=()=>{box.hidden=pr.value!=='si';const nuevo=!it.ex.some(e=>e.sellerId===ssel.value&&!e.variantId);pz.hidden=pzl.hidden=!nuevo};
+   const carga=async()=>{it.ex=[];it.prod=ps.find(x=>x.id===sp.value)||null;info.textContent='';ssel.innerHTML='';if(!it.prod){pinta();return}info.textContent='Leyendo Drop…';
+    try{it.ex=(await dget('/products/'+it.prod.id+'/exclusive-sellers'))['exclusive-sellers']||[]}catch(e){info.textContent='No se pudo leer: '+e.message;return}
+    const gen=it.prod.quantity||0;info.textContent='En Drop hoy: general '+gen+(it.ex.length?' · privatizado: '+it.ex.map(e=>((e.seller&&e.seller.name)||e.sellerId)+' '+(e.quantity||0)).join(', '):' · sin privatizar');
+    const ya=new Set(it.ex.map(e=>e.sellerId));it.ex.forEach(e=>{const o=el('option',null,((e.seller&&e.seller.name)||e.sellerId)+' (ya tiene '+(e.quantity||0)+')');o.value=e.sellerId;ssel.append(o)});
+    ss.filter(s=>!ya.has(s.id)).forEach(s=>{const o=el('option',null,s.n);o.value=s.id;ssel.append(o)});
+    pr.value=it.ex.length?'si':'no';pz.value=it.prod.dropPrice||it.prod.price||'';pinta()};
+   sp.onchange=carga;pr.onchange=pinta;ssel.onchange=pinta;await carga()}
+  const go=el('button','pri','Guardar en Drop');go.style.cssText='width:100%;margin-top:14px;min-height:46px';const sk=el('button','','Ahora no');sk.style.cssText='width:100%;margin-top:8px;min-height:44px';sk.onclick=()=>H.cerrar();w.append(go,sk);
+  go.onclick=async()=>{const sel=its.filter(i=>i.ck.checked);if(!sel.length){alert('No marcaste ningún producto para Drop');return}
+   for(const i of sel){if(!i.prod){alert('Elige el producto en Drop para '+i.m.p);return}if(i.pr.value==='si'){const q=parseInt(i.qp.value,10);if(!(q>0)){alert('Cantidad a privatizar no válida para '+i.m.p);return}if(q>(i.prod.quantity||0)+i.m.q){alert('No puedes privatizar más de lo que queda en general ('+((i.prod.quantity||0)+i.m.q)+') para '+i.m.p);return}if(!i.ssel.value){alert('Elige el vendedor para '+i.m.p);return}}}
+   if(!confirm('¿Guardar en Drop?\n\n'+sel.map(i=>'+'+i.m.q+' '+i.prod.name+(i.pr.value==='si'?' → privatizar '+i.qp.value+' para '+i.ssel.options[i.ssel.selectedIndex].text.replace(/ \(ya tiene.*$/,''):' (general)')).join('\n')))return;
+   go.disabled=true;let bien=0;
+   for(const i of sel){i.out.textContent='Guardando…';try{if(!i.hecho){await dsend('POST','/products/'+i.prod.id+'/stock-movements',{type:'IN',quantity:i.m.q,description:('Entrada desde la app'+(i.m.nota?' · '+i.m.nota:'')).slice(0,250)});i.hecho=1}
+     if(i.pr.value==='si'&&!i.hechoP){const ex=(await dget('/products/'+i.prod.id+'/exclusive-sellers'))['exclusive-sellers']||[];const q=parseInt(i.qp.value,10);let f=false;
+      const L=ex.map(e=>{const o={sellerId:e.sellerId,quantity:e.quantity||0,active:e.active!==false};if(e.variantId)o.variantId=e.variantId;if(e.price!=null)o.price=e.price;if(e.sellerId===i.ssel.value&&!e.variantId){o.quantity+=q;f=true}return o});
+      if(!f){const o={sellerId:i.ssel.value,quantity:q,active:true};const pzv=parseFloat(i.pz.value);if(pzv>0)o.price=pzv;L.push(o)}
+      await dsend('PUT','/products/'+i.prod.id+'/exclusive-sellers',{exclusiveSellers:L});i.hechoP=1}
+     i.out.textContent='✓ Guardado en Drop';i.out.style.color='var(--ok,#15803d)';bien++}catch(e){i.out.textContent='No se pudo: '+e.message+(i.hecho?' (la entrada general sí quedó)':'');i.out.style.color='#b91c1c'}}
+   DPROD=null;go.disabled=false;if(bien===sel.length){go.textContent='Listo';toast('Guardado en Drop');setTimeout(()=>H.cerrar(),1200)}}
+ })()}
 /* ---- PRODUCTO NUEVO ---- */
 function botes(){const H=hoja('Botes blanco y negro');const w=H.w;
  w.append(el('p','p','Para productos en cápsulas que se llenan en bote blanco o negro: lo que sale de ese producto se descuenta de CAPSULA BOTE BLANCO o CAPSULA BOTE NEGRO, al instante en la app (despachos, inventario, devoluciones) y en el Excel.'));
