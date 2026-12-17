@@ -83,7 +83,7 @@ textarea{width:100%;min-height:100px;background:var(--panel);color:var(--ink);bo
 <div class="row" style="flex-wrap:nowrap"><input id="oQ" type="search" placeholder="Buscar" autocomplete="off"><button id="oQS" style="flex:0 0 auto;min-height:40px" aria-label="Escanear guía">Escanear</button></div>
 <div class="dv" id="oPDF" hidden><div class="c" id="oPT"></div><div class="b" id="oPB" hidden><button class="pri" id="oPI">Imprimir en LABEL 4</button><button id="oPS">Compartir</button><button id="oPA">Abrir</button><button id="oPD">Descargar</button><button id="oPC">✕</button></div><p class="p" id="oPR"></p></div>
 <div id="opP"><button id="oRT" style="width:100%;margin-top:8px;text-align:left">Por producto ▾</button><div class="card" id="oRP" hidden></div><div class="row" style="margin-top:8px"><button id="oMS" class="sm">Marcar / desmarcar todas</button></div><div class="row" style="margin-top:8px"><button class="pri" id="oDS">Despachar seleccionadas (0)</button><button class="pri" id="oDT">Despachar todas</button></div><p class="msg" id="oDB"></p><div id="oDL"></div><div id="oLP"></div></div>
-<div id="opD" hidden><div id="oSI"></div><input id="oDF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><span hidden><button id="oVH"></button><button id="oVT"></button></span><div class="row" style="margin-top:8px"><button id="oPM">PDF de guías</button><button id="oXB">Registrar en Excel</button></div><p class="msg" id="oXR"></p><p class="p" id="oCD"></p><button class="sm" id="oXD" style="margin:4px 0 8px">Descargar Excel</button><div id="oLD"></div></div>
+<div id="opD" hidden><div id="oSI"></div><input id="oDF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><span hidden><button id="oVH"></button><button id="oVT"></button></span><div class="row" style="margin-top:8px"><button id="oPM">PDF de guías</button><button id="oXB">Registrar en Excel</button></div><p class="msg" id="oXR"></p><p class="p" id="oCD"></p><button id="oRTD" style="width:100%;margin:4px 0 6px;text-align:left">Por producto ▾</button><div class="card" id="oRPD" hidden></div><button class="sm" id="oXD" style="margin:4px 0 8px">Descargar Excel</button><div id="oLD"></div></div>
 <div id="opC" hidden><p class="p" id="oCC"></p><button class="sm" id="oXC" style="margin:4px 0 8px">Descargar Excel</button><div id="oLC"></div></div><div id="opR" hidden><input id="oRF" type="date" aria-label="Fecha de despacho" style="margin-top:8px"><p class="p" id="oRC"></p><button class="sm" id="oXRc" style="margin:4px 0 8px">Descargar Excel</button><div id="oLR"></div></div><div id="opT" hidden><div id="oLT"></div></div>
 </div></section></div>
 <div class="wrap" id="pD" hidden>
@@ -586,6 +586,12 @@ function resumenPend(){const C=$('oRP');if(!C)return;C.innerHTML='';const m={};f
  e.forEach(([n,x])=>{const r=el('div','bar'),t=el('div','t');t.append(el('span',null,n),el('b',null,N(x.u)+' u · '+x.o.size));const tr=el('div','track'),f=el('div','fill');f.style.width=Math.max(2,Math.round(x.u/mx*100))+'%';tr.append(f);r.append(t,tr);r.style.cursor='pointer';r.onclick=()=>{$('oQ').value=n;pinta()};C.append(r)});
  if(!e.length)C.append(el('div','p','No hay pendientes'))}
 $('oRT').onclick=()=>{$('oRP').hidden=!$('oRP').hidden;resumenPend()};
+function resumenDesp(){const C=$('oRPD');if(!C)return;C.innerHTML='';const L=desDia($('oDF').value,false);const m={};for(const o of L)for(const p of(o.productSnapshots||[])){const n=p.productName||p.sku||'?';const x=m[n]||(m[n]={u:0,o:new Set()});x.u+=p.quantity||0;x.o.add(o.id)}
+ const e=Object.entries(m).sort((a,b)=>b[1].u-a[1].u);const mx=Math.max(1,...e.map(x=>x[1].u));
+ $('oRTD').textContent='Por producto · '+e.length+' productos · '+N(e.reduce((s,x)=>s+x[1].u,0))+' u '+(C.hidden?'▾':'▴');
+ e.forEach(([n,x])=>{const r=el('div','bar'),t=el('div','t');t.append(el('span',null,n),el('b',null,N(x.u)+' u · '+x.o.size));const tr=el('div','track'),f=el('div','fill');f.style.width=Math.max(2,Math.round(x.u/mx*100))+'%';tr.append(f);r.append(t,tr);r.style.cursor='pointer';r.onclick=()=>{$('oQ').value=n;pinta()};C.append(r)});
+ if(!e.length)C.append(el('div','p','No hay despachadas ese día'))}
+$('oRTD').onclick=()=>{$('oRPD').hidden=!$('oRPD').hidden;resumenDesp()};
 /* ---------- rollo: lo cuenta la PC (cola de LABEL 4); respaldo local ---------- */
 const RK='rollo2';const rolloSet=r=>LS.set(RK,r);
 const rolloGet=()=>{let r=LS.get(RK,null);if(!r){r={tam:500,base:60,ini:Date.now(),G:[],P:[]};rolloSet(r)}return r};
@@ -709,7 +715,7 @@ function despHoy(){const h0=hoy0();return DES.filter(o=>oi(o).dispatchedAt&&new 
 function pinta(){pintaRollo();
  $('osP').textContent='Pendientes '+N(PEN.length);$('osD').textContent='Despachadas '+N(desDia($('oDF').value,false).length+desDia($('oDF').value,true).length);$('osR').textContent='Recolectado';{const nC=DES.filter(o=>guia(o)&&esCx(o)).length;$('osC').textContent='Canceladas'+(nC?' '+N(nC):'')}$('osT').textContent='Todas';
  if(sub==='P'){resumenPend();lista_($('oLP'),filtro(PEN),true,$('oQ').value?'Ninguna pendiente coincide':'No hay órdenes pendientes')}
- if(sub==='D'){const D0=filtro(desDia($('oDF').value,false));$('oVH').setAttribute('aria-selected',vista==='hoy');$('oVT').setAttribute('aria-selected',vista!=='hoy');
+ if(sub==='D'){resumenDesp();const D0=filtro(desDia($('oDF').value,false));$('oVH').setAttribute('aria-selected',vista==='hoy');$('oVT').setAttribute('aria-selected',vista!=='hoy');
   {const ncx=DES.filter(o=>{const d=oi(o).dispatchedAt;return d&&f2(new Date(d))===$('oDF').value&&cxInfo(o.id)}).length;if(ncx)setTimeout(()=>{$('oCD').textContent+=' · '+ncx+' cancelada(s) en la app (ver Todas)'},0)}
   {const tdia=desDia($('oDF').value,true).length;$('oCD').textContent=N(D0.length)+' guías · '+N(D0.reduce((s,o)=>s+und(o),0))+' unidades'+(tdia?' · '+N(tdia)+' más ya recolectadas (ver Recolectado)':'')}{const fx=DES.filter(o=>enXL(o)===false).length;$('oXB').textContent='Registrar en Excel ('+fx+')';$('oXB').disabled=!fx||!window.XLD}LXD=D0;lista_($('oLD'),D0,false,'No hay guías despachadas sin recolectar ese día');$('oPM').disabled=!D0.some(o=>sh(o).labelUrl)}
  if(sub==='T')lista_($('oLT'),filtro(ALL),false,'No hay órdenes');
@@ -1379,7 +1385,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='17/12 16:20';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='17/12 16:40';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
