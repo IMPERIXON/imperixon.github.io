@@ -371,7 +371,7 @@ async function excelMan(list){await ldXM();const ya=new Set(D.map(x=>x.c));const
 async function leeExcelMan(file){await ldXM();const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const cods=[],dud=[];
  for(const n of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
   for(const r of rows){const h=r.map(v=>String(v).trim().toUpperCase());if(h[0]==='GUIA')continue;
-   const t=String(r[0]||'').trim()?[String(r[0])]:r.map(String);for(const v of t){const f=findAll(fixO(v));if(f.length)f.forEach(c=>cods.push(c));else runs(v).forEach(x=>dud.push(x))}}}
+   const t=r.map(String).filter(v=>v.trim());for(const v of t){const f=findAll(fixO(v));if(f.length)f.forEach(c=>cods.push(c));else if(/\d{6,}/.test(v))runs(v).forEach(x=>dud.push(x))}}}
  return validaMan([...new Set(cods)],dud)}
 function revisaManifiesto(list){if(!document.getElementById('rmvCss')){const y=document.createElement('style');y.id='rmvCss';y.textContent=`
 .rmv{position:fixed;inset:0;z-index:80;background:#f6f7f9;display:flex;flex-direction:column;font-size:14px}
@@ -399,17 +399,21 @@ function revisaManifiesto(list){if(!document.getElementById('rmvCss')){const y=d
  const ya=new Set(D.map(x=>x.c));const pr=x=>(G[x.c]||(window.XLD&&XLD.sal&&XLD.sal[x.c])||[]);
  const it=list.map(x=>({x,ya:ya.has(x.c),ck:x.ok&&!ya.has(x.c),p:pr(x)}));
  it.sort((a,b)=>(a.x.ok-b.x.ok)||((a.p[0]||[''])[0]+'').localeCompare((b.p[0]||[''])[0]+'')||a.x.c.localeCompare(b.x.c));
- const nOk=it.filter(i=>i.x.ok).length,nNo=it.length-nOk,nYa=it.filter(i=>i.ya).length;
+ const okI=i=>i.x.ok||!!i.dp;const nOk=it.filter(i=>i.x.ok).length,nNo=it.length-nOk,nYa=it.filter(i=>i.ya).length;const BT={};
  const ov=el('div','rmv');const hd=el('div','hd');const tt=el('div','tt');tt.append(el('b',null,'Manifiesto'),el('span',null,it.length+(it.length===1?' guía':' guías')+(list.sinIA?' · sin IA':'')));hd.append(tt);
  const ch=el('div','ch');let F='t';const fl=[['t','Todas '+it.length],['ok','Encontradas '+nOk]];if(nNo)fl.push(['no','Revisar '+nNo]);if(nYa)fl.push(['ya','Ya en lista '+nYa]);
- const tg=el('button',null,'Marcar todas');ch.append(...fl.map(([k,t])=>{const b=el('button',k===F?'on':null,t);b.onclick=()=>{F=k;[...ch.children].forEach(z=>z.classList.remove('on'));b.classList.add('on');pinta()};return b}),tg);hd.append(ch);
+ const tg=el('button',null,'Marcar todas');ch.append(...fl.map(([k,t])=>{const b=el('button',k===F?'on':null,t);BT[k]=b;b.onclick=()=>{F=k;[...ch.children].forEach(z=>z.classList.remove('on'));b.classList.add('on');pinta()};return b}),tg);hd.append(ch);
  const ls=el('div','ls');const man=el('input','mn');man.placeholder='¿Falta alguna? Escribe el número';
  const ft=el('div','ft');const ok=el('button','ok');const sc=el('div','sc');const xb=el('button',null,'Descargar Excel');const cn=el('button',null,'Cancelar');sc.append(xb,cn);ft.append(ok,sc);
- const vis=i=>F==='t'||(F==='ok'&&i.x.ok)||(F==='no'&&!i.x.ok)||(F==='ya'&&i.ya);
+ const vis=i=>F==='t'||(F==='ok'&&okI(i))||(F==='no'&&!okI(i))||(F==='ya'&&i.ya);
+ /* 18/12: las que no están en SALIDA se buscan en Drop para ver el producto al revisar la bolsa (no se suma nada al inventario) */
+ const chips=()=>{const a=it.filter(okI).length;if(BT.ok)BT.ok.textContent='Encontradas '+a;if(BT.no)BT.no.textContent='Revisar '+(it.length-a)};
+ (async()=>{const nf=it.filter(i=>!i.x.ok&&!i.p.length);if(!nf.length||!localStorage.getItem('dropTok'))return;const cs=[...new Set(nf.map(i=>i.x.c))];
+  for(let k=0;k<cs.length;k+=8){await Promise.all(cs.slice(k,k+8).map(c=>(DG[c]&&(DG[c].f||(DG[c].no&&Date.now()-DG[c].t<3600e3)))?0:(DGQ.delete(c),buscaDrop(c))));nf.forEach(i=>{const d=DG[i.x.c];if(d&&d.f&&!i.dp){i.dp=d;i.p=d.p;if(!i.ya)i.ck=true}else if(d&&d.no)i.nd=1});if(document.body.contains(ov)){chips();pinta()}}})();
  const cnt=()=>{const n=it.filter(i=>i.ck).length+findAll(man.value).filter(c=>!it.some(i=>i.x.c===c)).length;ok.textContent=n?'Agregar '+n+(n===1?' guía':' guías')+' a devoluciones':'Elige guías para agregar';ok.disabled=!n;const v=it.filter(vis);tg.textContent=v.length&&v.every(i=>i.ck)?'Quitar todas':'Marcar todas'};
- function pinta(){ls.innerHTML='';it.filter(vis).forEach(i=>{const r=el('label','rw'+(i.x.ok?'':' no')+(i.ya?' off':''));const c=el('input');c.type='checkbox';c.checked=i.ck;c.onchange=()=>{i.ck=c.checked;cnt()};
+ function pinta(){ls.innerHTML='';it.filter(vis).forEach(i=>{const r=el('label','rw'+(okI(i)?'':' no')+(i.ya?' off':''));const c=el('input');c.type='checkbox';c.checked=i.ck;c.onchange=()=>{i.ck=c.checked;cnt()};
   const t=el('div','tx');const u=i.p.reduce((s,y)=>s+(+y[1]||0),0);
-  t.append(el('div','g',i.x.c),el('div','d',i.ya?'Ya está en devoluciones':i.x.ok?(i.p.map(y=>y[0]).join(', ')||'En salidas'):'No está en salidas'+(i.x.corr&&i.x.corr!==i.x.c?' · se leyó '+i.x.corr:'')+' · revisa el número'));
+  t.append(el('div','g',i.x.c),el('div','d',i.ya?'Ya está en devoluciones':i.x.ok?(i.p.map(y=>y[0]).join(', ')||'En salidas'):i.dp?i.p.map(y=>y[0]+(y[1]>1?' ×'+y[1]:'')).join(', ')+' · de Drop (no está en SALIDA)':'No está en salidas'+(i.nd?' ni en Drop':(localStorage.getItem('dropTok')?' · buscando en Drop…':''))+(i.x.corr&&i.x.corr!==i.x.c?' · se leyó '+i.x.corr:'')+(i.nd||!localStorage.getItem('dropTok')?' · revisa el número':'')));
   r.append(c,t);if(u)r.append(el('div','q','×'+u));ls.append(r)});ls.append(man);cnt()}
  tg.onclick=()=>{const v=it.filter(vis);const on=!(v.length&&v.every(i=>i.ck));v.forEach(i=>i.ck=on);pinta()};
  man.oninput=cnt;cn.onclick=()=>ov.remove();
@@ -1383,7 +1387,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='18/12 10:20';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='18/12 10:40';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
