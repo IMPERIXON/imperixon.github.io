@@ -63,7 +63,9 @@ a{color:var(--acc)}
 .tabs{display:flex;gap:5px;position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}.tabs button{flex:1 1 auto;min-height:38px;font-size:11.5px;padding:0 6px;border:1px solid #cfd4dc;background:#fff;color:#374151;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;box-shadow:0 2px 6px rgba(17,24,39,.3)}
 .ronda{width:100%;min-height:80px;font-size:24px;border-radius:16px;background:var(--acc);border:0;color:#fff;font-weight:700}.ronda:disabled{opacity:.6}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin:8px 0}
-.bar{padding:8px 0;border-bottom:1px solid var(--line)}.bar:last-child{border-bottom:0}.bar .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}.bar .t b{white-space:nowrap;font-weight:600}
+.bar{padding:8px 0;border-bottom:1px solid var(--line)}.bar:last-child{border-bottom:0}.bar .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}.bar .t b{white-space:nowrap;font-weight:600;flex:0 0 auto}.bar .t>:first-child{flex:1 1 auto;overflow-wrap:anywhere}
+body{overflow-wrap:break-word}.p,.c,.dv,.card,h1,h2,td,th,label{overflow-wrap:anywhere}
+button{min-width:auto;overflow-wrap:normal}.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:1 0 auto}
 .track{height:6px;background:var(--soft);border-radius:3px;margin-top:6px;overflow:hidden}.fill{height:100%;background:var(--go);transition:width .4s}.fill.a{background:var(--amb)}.fill.r{background:var(--stop)}
 .tag{font-size:11px;padding:1px 7px;border-radius:9px;margin-left:6px;font-weight:600;white-space:nowrap}.tag.r{background:#fde8e8;color:#b91c1c}.tag.a{background:#fdf0dc;color:#a15c07}.tag.g{background:#e3f5e9;color:#15803d}
 select{font:14px system-ui,sans-serif;min-height:40px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0 10px;width:100%}
@@ -1387,7 +1389,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='18/12 11:30';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='18/12 11:45';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
@@ -1609,7 +1611,7 @@ const filas=()=>window.INVB||[];const fila=n=>filas().find(r=>KEY(r[0])===KEY(n)
 function leeXL(){const wb=window.XLWB;if(!wb||!window.XLSX)return;const U=XLSX.utils;MOV=[];MIN={};
  const ws=wb.Sheets['MOVIMIENTOS'];if(ws&&ws['!ref'])U.sheet_to_json(ws,{header:1,raw:true}).slice(1).forEach(r=>{if(!r||r[2]==null||r[2]==='')return;MOV.push({f:r[0] instanceof Date?r[0]:typeof r[0]==='number'?new Date(Math.round((r[0]-25569)*864e5)+new Date().getTimezoneOffset()*6e4):null,t:String(r[1]||''),p:String(r[2]).trim(),q:+r[3]||0,antes:r[4],nota:r[5]||'',u:r[6]||'',id:String(r[7]||'')})});
  const wi=wb.Sheets['INVENTARIO'];if(wi&&wi['!ref'])U.sheet_to_json(wi,{header:1,raw:true}).slice(1).forEach(r=>{if(r&&r[0]!=null&&typeof r[3]==='number')MIN[KEY(r[0])]=r[3]});
- const ids=new Set(MOV.map(m=>m.id).filter(Boolean));const n0=PEND.length;PEND=PEND.filter(m=>!(m.id&&ids.has(m.id))&&!(m.t==='MINIMO'&&m.ok));if(PEND.length!==n0)guardaP()}
+ const ids=new Set(MOV.map(m=>m.id).filter(Boolean));const n0=PEND.length;PEND=PEND.filter(m=>!(m.id&&ids.has(m.id))&&!(m.t==='MINIMO'&&m.ok)&&!(m.t==='BORRA'&&!ids.has(m.ref)&&(m.xl||m.ok)));if(PEND.length!==n0)guardaP()}
 window.addEventListener('xlcodes',()=>{leeXL();refresca()});
 window.INVMIN=n=>{const k=KEY(n);const p=PEND.filter(m=>m.t==='MINIMO'&&KEY(m.p)===k).pop();if(p)return p.min==null?null:p.min;return MIN[k]!=null?MIN[k]:null};
 window.INVAJ=b=>{const P=PEND.filter(m=>m.t!=='MINIMO');let dv=null;try{dv=window.DEVPEND&&window.DEVPEND()}catch(e){}if(!P.length&&!(dv&&dv.n))return b;const m=new Map(b.map(r=>[KEY(r[0]),r.slice()]));const sm=(p,q)=>{const k=KEY(p);let r=m.get(k);if(!r){r=[p,0,0,0];m.set(k,r)}r[1]+=q;r[2]+=q};P.forEach(x=>sm(x.p,x.q));if(dv&&dv.n)Object.entries(dv.m).forEach(([p,q])=>sm(p,q));return[...m.values()].sort((a,c)=>a[1]-c[1])};
@@ -1636,10 +1638,11 @@ async function envia(movs,out){if(!puede()){alert('Tu usuario solo puede ver el 
  catch(e){txt('No se pudo enviar ('+e.message+'). Quedó guardado: toca "Reenviar" en Inventario.');toast('No se pudo enviar a la computadora: quedó guardado para reenviar',1)}
  pintaPend();return true}
 /* 10/12: COLA SEGURA DE MOVIMIENTOS: lo que no aparece en la hoja MOVIMIENTOS se vuelve a mandar cada hora (la PC no repite IDs). */
-async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const p=PEND.filter(m=>!(m.t==='MINIMO'&&m.ok)&&now-(m.ts||0)>(m.ok?3600e3:120e3));if(!p.length)return;p.forEach(m=>{m.ts=now;m.env=1});guardaP();
- await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:p.map(({env,ok,res,ts,...m})=>m)})),'xl_movsync_'+now.toString(36))}catch(e){console.error('autoMov',e)}}
+async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const due=m=>now-(m.ts||0)>(m.ok?3600e3:120e3);const pb=PEND.filter(m=>m.t==='BORRA'&&due(m));const p=PEND.filter(m=>m.t!=='BORRA'&&!(m.t==='MINIMO'&&m.ok)&&due(m));if(!p.length&&!pb.length)return;p.concat(pb).forEach(m=>{m.ts=now;m.env=1});guardaP();
+ if(pb.length)await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'movborra',movs:pb.map(b=>({id:b.ref,p:b.p}))})),'xl_movborra_'+now.toString(36));
+ if(p.length)await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:p.map(({env,ok,res,ts,...m})=>m)})),'xl_movsync_'+now.toString(36))}catch(e){console.error('autoMov',e)}}
 window.addEventListener('xlcodes',()=>setTimeout(autoMov,20000));setInterval(()=>{if(!document.hidden)autoMov()},60000);window.addEventListener('online',()=>setTimeout(autoMov,3000));
-async function reenvia(){const p=PEND.filter(m=>!m.ok);if(!p.length)return;const out=$('ivPend');PEND=PEND.filter(m=>m.ok);guardaP();await envia(p.map(({env,ok,res,...m})=>m),out.querySelector('.p'))}
+async function reenvia(){const pb=PEND.filter(m=>!m.ok&&m.t==='BORRA');if(pb.length)mandaBorra(pb);const p=PEND.filter(m=>!m.ok&&m.t!=='BORRA');if(!p.length)return;const out=$('ivPend');PEND=PEND.filter(m=>m.ok||m.t==='BORRA');guardaP();await envia(p.map(({env,ok,res,...m})=>m),out.querySelector('.p'))}
 /* ---- hoja (pantalla completa) ---- */
 function hoja(t){const o=el('div','ivHoja');o.style.cssText='position:fixed;inset:0;z-index:45;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch';const w=el('div','wrap');w.style.paddingBottom='120px';
  const h=el('div');h.style.cssText='display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:2;border-bottom:1px solid var(--line)';const x=el('button','sm','Cerrar');x.onclick=()=>{o.remove();refresca()};const tt=el('h1',null,t);tt.style.cssText='margin:0;flex:1;font-size:17px';h.append(tt,x);w.append(h);o.append(w);document.body.append(o);o.cerrar=()=>{o.remove();refresca()};o.w=w;return o}
@@ -1761,7 +1764,7 @@ function merma(nom){const H=hoja('Salida manual · '+nom);const w=H.w;w.append(e
  const ok=el('button','pri','Registrar salida');ok.style.cssText='width:100%;margin-top:14px;min-height:46px';const out=el('p','msg');w.append(ok,out);
  ok.onclick=async()=>{const c=parseInt(q.value,10);if(!(c>0)){alert('Cantidad no válida');return}if(!confirm('¿Sacar '+c+' de '+nom+' ('+s.value+')?'))return;ok.disabled=true;envia([{t:'SALIDA MANUAL',p:nom,q:-c,nota:s.value+(nt.value.trim()?' · '+nt.value.trim():'')}],out);setTimeout(()=>{H.cerrar();toast('Salida registrada en la app · enviando al Excel')},900)}}
 /* ---- 18/12 DESPACHO DIRECTO (fuera de Drop): envíos grandes sin guía; resta del inventario. Modo "quedan en físico" calcula cuántos salieron ---- */
-function directo(pre){const H=hoja('Despacho directo (fuera de Drop)');const w=H.w;w.append(el('p','p','Para lo que sale en cantidad sin guía de Drop (mayoreo, otra bodega, otro país). Se resta del inventario al instante en la app y en el Excel cuando la computadora lo reciba. Si no sabes cuántos salieron, elige «Quedan en físico» y la app lo calcula con el sistema.'));
+function directo(pre){const P0=pre&&typeof pre==='object'?pre:null;if(P0)pre=P0.p;const H=hoja('Despacho directo (fuera de Drop)');const w=H.w;w.append(el('p','p','Para lo que sale en cantidad sin guía de Drop (mayoreo, otra bodega, otro país). Se resta del inventario al instante en la app y en el Excel cuando la computadora lo reciba. Si no sabes cuántos salieron, elige «Quedan en físico» y la app lo calcula con el sistema.'));
  const L=el('div');w.append(L);const lineas=[];
  const linea=v=>{const c=el('div','card');c.style.padding='10px 12px';const p=campoProd(v);
   const md=el('select');[['s','Salieron (cantidad)'],['q','Quedan en físico (la app calcula)']].forEach(([k,t])=>{const o=el('option',null,t);o.value=k;md.append(o)});md.style.marginTop='6px';
@@ -1773,10 +1776,11 @@ function directo(pre){const H=hoja('Despacho directo (fuera de Drop)');const w=H
    else{o.c=n;inf.textContent='En sistema '+N(r[1])+' − salieron '+N(n)+' = quedan '+N(r[1]-n)+(r[1]-n<0?' ⚠ queda en negativo':'')}};
   o.calc=calc;p.addEventListener('input',calc);p.addEventListener('change',calc);q.addEventListener('input',calc);md.onchange=calc;
   const del=el('button','sm','Quitar');del.onclick=()=>{c.remove();lineas.splice(lineas.indexOf(o),1)};c.append(p,md,q,inf);if(lineas.length){del.style.marginTop='6px';c.append(del)}lineas.push(o);L.append(c);calc();return o};
- linea(pre);const mas=el('button','sm','+ Agregar otro producto');mas.onclick=()=>linea();w.append(mas);
+ const l0=linea(pre);if(P0&&P0.q){l0.q.value=P0.q;l0.calc()}const mas=el('button','sm','+ Agregar otro producto');mas.onclick=()=>linea();w.append(mas);
  w.append(lbl('¿A dónde o a quién se mandó?'));const dst=inp('Ej. Cliente mayoreo · Guatemala · otra bodega');w.append(dst);
  const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);w.append(lbl('Día en que salió'));const fe=inp('','date');fe.value=iso(new Date());fe.max=fe.value;w.append(fe);
  w.append(lbl('Nota (opcional)'));const nt=inp('Ej. factura, quién lo llevó');w.append(nt);
+ if(P0&&P0.nota){const sg=String(P0.nota).split(' · ');const rest=[];sg.forEach((x,k)=>{const mm=/^salió (\d\d)\/(\d\d)$/.exec(x);if(!k)dst.value=x;else if(mm){const y=new Date().getFullYear();const d=y+'-'+mm[2]+'-'+mm[1];fe.value=d>fe.max?(y-1)+'-'+mm[2]+'-'+mm[1]:d}else if(!/^calculado:/.test(x))rest.push(x)});nt.value=rest.join(' · ');w.prepend(el('p','dv pen','Corrigiendo el despacho anterior (ya se borró). Agrega los productos que faltaron con «+ Agregar otro producto» y registra.'))}
  const ok=el('button','pri','Registrar despacho directo');ok.style.cssText='width:100%;margin-top:14px;min-height:46px';const out=el('p','msg');w.append(ok,out);
  ok.onclick=async()=>{const movs=[];const fd=(fe.value||iso(new Date())).split('-').reverse().slice(0,2).join('/');
   for(const l of lineas){l.calc();const nm=l.p.value.trim();if(!nm&&l.q.value==='')continue;const r=nm?fila(nm):null;if(!r){alert('"'+nm+'" no está en el inventario');return}if(!(l.c>0)){alert('Revisa la cantidad de '+r[0]+'\n'+l.inf.textContent);return}
@@ -1784,8 +1788,22 @@ function directo(pre){const H=hoja('Despacho directo (fuera de Drop)');const w=H
   if(!movs.length){alert('Agrega al menos un producto');return}if(!dst.value.trim()){alert('Escribe a dónde o a quién se mandó');dst.focus();return}
   if(!confirm('¿Registrar este despacho directo?\n\n'+movs.map(m=>N(m.q)+'  '+m.p).join('\n')+'\n\n'+dst.value.trim()+' · salió '+fd))return;ok.disabled=true;envia(movs,out);ok.textContent='Listo';setTimeout(()=>{H.cerrar();toast('Despacho directo registrado en la app · enviando al Excel')},700)}}
 /* ---- HISTORIAL ---- */
-function movsDe(nom){const k=nom?KEY(nom):null;const ids=new Set(MOV.map(m=>m.id));const a=MOV.filter(m=>!k||KEY(m.p)===k).map(m=>Object.assign({xl:1},m));PEND.filter(m=>m.t!=='MINIMO'&&!ids.has(m.id)&&(!k||KEY(m.p)===k)).forEach(m=>a.push(Object.assign({},m,{f:new Date(m.f)})));return a.sort((x,y)=>(y.f||0)-(x.f||0))}
-function filaMov(m,conNom){const r=el('div','bar');const t=el('div','t');const cl=m.q>0?'g':m.q<0?'r':'';const a=el('span',null,(conNom?m.p+' · ':'')+m.t);a.append(el('span','tag '+cl,(m.q>0?'+':'')+N(m.q)));t.append(a,el('b',null,fh(m.f)));r.append(t,el('div','p',[m.nota,m.u,m.xl?'':(m.ok?'registrado, falta recargar el Excel':m.env?'esperando a la computadora':'sin enviar')].filter(Boolean).join(' · ')));return r}
+function movsDe(nom){const k=nom?KEY(nom):null;const ids=new Set(MOV.map(m=>m.id));const a=MOV.filter(m=>!k||KEY(m.p)===k).map(m=>Object.assign({xl:1},m));PEND.filter(m=>m.t!=='MINIMO'&&m.t!=='BORRA'&&!ids.has(m.id)&&(!k||KEY(m.p)===k)).forEach(m=>a.push(Object.assign({},m,{f:new Date(m.f)})));return a.sort((x,y)=>(y.f||0)-(x.f||0))}
+/* 18/12: borrar un movimiento (o editar un despacho directo = borrar + abrir prellenado).
+   Pendiente (no está en el Excel): se quita de la lista. Ya en el Excel: la PC quita la fila de MOVIMIENTOS y regresa el STOCK INICIAL.
+   En los dos casos queda una marca BORRA en PEND (q = lo que se regresa) y se manda {tipo:'movborra'}; el ID va a movs_borrados.json en la PC. */
+function borraMov(m,sinConf){if(!puede()){alert('Tu usuario solo puede ver el inventario.');return false}const xl=!!m.xl;
+ if(!sinConf&&!confirm('¿Eliminar este movimiento?\n\n'+m.t+'  '+(m.q>0?'+':'')+N(m.q)+'  '+m.p+(xl?'\n\nYa está en el Excel: la computadora lo quita de MOVIMIENTOS y regresa el inventario.':'')))return false;
+ if(!xl)PEND=PEND.filter(x=>x.id!==m.id);const b={t:'BORRA',id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ref:m.id,p:m.p,q:xl?-m.q:0,xl:xl?1:0,nota:'borra '+m.t+' '+m.q,u:quien(),f:new Date().toISOString(),env:0,ts:Date.now()};
+ PEND.push(b);guardaP();refresca();pintaPend();try{window.actPub&&window.actPub('mv'+Date.now().toString(36),'Inventario: borrado '+m.t.toLowerCase()+' '+m.p+' '+m.q,'ok')}catch(e){}mandaBorra([b]);return true}
+async function mandaBorra(bs){if(!window.manda)return;try{const job='xl_movborra_'+Date.now().toString(36);const r=await window.manda(new TextEncoder().encode(JSON.stringify({tipo:'movborra',movs:bs.map(b=>({id:b.ref,p:b.p}))})),job,'xl:'+job,180000,()=>{bs.forEach(b=>{const p=PEND.find(x=>x.id===b.id);if(p)p.env=1});guardaP()});
+ if(r&&!/ERROR/.test(r)){bs.forEach(b=>{const p=PEND.find(x=>x.id===b.id);if(p){p.ok=1;p.res=r.split(':').slice(2).join(':')}});guardaP();toast('✓ Excel: movimiento borrado')}}catch(e){console.error('mandaBorra',e)}}
+const fhc=d=>d?d.toLocaleString('es-HN',{day:'2-digit',month:'2-digit',hour:'numeric',minute:'2-digit'}):'';
+function filaMov(m,conNom){const r=el('div','bar');const t=el('div','t');const cl=m.q>0?'g':m.q<0?'r':'';const a=el('span',null,(conNom?m.p+' · ':'')+m.t);a.append(el('span','tag '+cl,(m.q>0?'+':'')+N(m.q)));t.append(a,el('b',null,fhc(m.f)));
+ const bo=PEND.find(x=>x.t==='BORRA'&&x.ref===m.id);r.append(t,el('div','p',[m.nota,m.u,bo?'SE ESTÁ BORRANDO · esperando a la computadora':m.xl?'':(m.ok?'registrado, falta recargar el Excel':m.env?'esperando a la computadora':'sin enviar')].filter(Boolean).join(' · ')));
+ if(!bo&&m.id&&m.t!=='MINIMO'&&puede()){const b=el('div','b');const del=el('button','sm','Eliminar');del.onclick=()=>{if(borraMov(m)){b.remove();r.style.opacity='.5';r.querySelector('.p').textContent+=' · BORRADO'}};b.append(del);
+  if(m.t==='DESPACHO DIRECTO'){const ed=el('button','sm','Editar');ed.onclick=()=>{if(!confirm('Se borra este despacho ('+N(m.q)+' '+m.p+') y se abre para corregirlo y agregar productos. ¿Seguir?'))return;if(borraMov(m,true)){b.remove();r.style.opacity='.5';directo({p:m.p,q:-m.q,nota:m.nota})}};b.prepend(ed)}r.append(b)}
+ return r}
 function historial(){const H=hoja('Movimientos de inventario');const w=H.w;const s=el('select');[['','Todos'],['ENTRADA','Entradas'],['AJUSTE','Ajustes por conteo'],['SALIDA MANUAL','Salidas manuales'],['DESPACHO DIRECTO','Despachos directos']].forEach(([v,t])=>{const o=el('option',null,t);o.value=v;s.append(o)});const q=inp('Buscar producto');q.type='search';q.style.marginTop='8px';w.append(s,q);const L=el('div','card');w.append(L);
  const csv=el('button','sm','Descargar CSV');csv.style.marginTop='8px';w.append(csv);
  const lista=()=>movsDe().filter(m=>(!s.value||m.t===s.value)&&(!q.value||KEY(m.p).includes(KEY(q.value))));
