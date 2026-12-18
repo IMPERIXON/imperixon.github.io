@@ -686,8 +686,8 @@ const firmaU=u=>u.partes.map(p=>p.id).sort().join(',')+'|'+(u.sueltas||[]).slice
 function unidosVis(){const vis=new Map();for(const u of LS.get('lotesUnidos',[])){const f=firmaU(u);if(!vis.has(f))vis.set(f,u)}return[...vis.values()]}
 const unidoDe=id=>unidosVis().find(u=>u.partes.some(p=>p.id===id));
 async function pintaFaltanWA(){let W=$('oWA');if(!W){W=el('div','dv pen');W.id='oWA';$('oLL').before(W)}
- try{const r=await api('/batches?page=1&limit=40');const lim3=Date.now()-4*864e5;const f=((r.data&&r.data.data)||[]).filter(b=>!waOk(b)&&!unidoDe(b.id)).concat(unidosVis().filter(u=>!waOk(u)&&new Date(u.createdAt).getTime()>lim3));W.hidden=!f.length;W.innerHTML='';if(!f.length)return;W.style.borderLeftColor='var(--amb)';
-  W.append(el('div','c',f.length+(f.length===1?' lote falta mandar a WhatsApp':' lotes faltan mandar a WhatsApp')));f.forEach(b=>{const r2=el('div','b');r2.append(el('span',null,(b.batchNumber||'Lote')+' · '+fd2(diaLote(b))+' '+hh(b.createdAt)+' · '+N(b.totalOrders)+' guías'),botonCompartir(b,false,()=>pintaFaltanWA(),LS.get('docLote','g')));const mk=el('button','sm','Ya lo mandé');mk.onclick=()=>{waMark(b.id,true);pintaFaltanWA();cargaLotes()};r2.append(mk);W.append(r2)})}catch(e){W.hidden=true}}
+ try{const r=await api('/batches?page=1&limit=40');const lim3=Date.now()-4*864e5;const dsel=($('oLF')&&$('oLF').value)||'';/* 18/12: los lotes del día que se está viendo ya salen abajo con «Falta WhatsApp»: aquí solo los de otros días */const f=((r.data&&r.data.data)||[]).filter(b=>!waOk(b)&&!unidoDe(b.id)).concat(unidosVis().filter(u=>!waOk(u)&&new Date(u.createdAt).getTime()>lim3)).filter(b=>diaLote(b)!==dsel);W.hidden=!f.length;W.innerHTML='';if(!f.length)return;W.style.borderLeftColor='var(--amb)';
+  W.append(el('div','c',f.length+(f.length===1?' lote de otro día falta mandar a WhatsApp':' lotes de otros días faltan mandar a WhatsApp')));f.forEach(b=>{const r2=el('div','b');r2.append(el('span',null,(b.batchNumber||'Lote')+' · '+fd2(diaLote(b))+' '+hh(b.createdAt)+' · '+N(b.totalOrders)+' guías'),botonCompartir(b,false,()=>pintaFaltanWA(),LS.get('docLote','g')));const mk=el('button','sm','Ya lo mandé');mk.onclick=()=>{waMark(b.id,true);pintaFaltanWA();cargaLotes()};r2.append(mk);W.append(r2)})}catch(e){W.hidden=true}}
 async function cargaLotes(){const C=$('oLL'),F=$('oLF');if(!F.value)F.value=f2(new Date());if(!tok()){C.innerHTML='';C.append(el('div','p','Entra a Drop (pestaña Drop) para ver los lotes.'));return}C.innerHTML='';C.append(el('div','p','Cargando lotes…'));pintaFaltanWA();
  try{const ls=await lotesDe(F.value);C.innerHTML='';
   if(DES.length){const box=el('div');C.append(box);
@@ -1389,7 +1389,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='18/12 11:45';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='18/12 12:40';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
@@ -1639,7 +1639,7 @@ async function envia(movs,out){if(!puede()){alert('Tu usuario solo puede ver el 
  pintaPend();return true}
 /* 10/12: COLA SEGURA DE MOVIMIENTOS: lo que no aparece en la hoja MOVIMIENTOS se vuelve a mandar cada hora (la PC no repite IDs). */
 async function autoMov(){try{if(!window.ADPenviar||!window.XLD)return;const now=Date.now();const due=m=>now-(m.ts||0)>(m.ok?3600e3:120e3);const pb=PEND.filter(m=>m.t==='BORRA'&&due(m));const p=PEND.filter(m=>m.t!=='BORRA'&&!(m.t==='MINIMO'&&m.ok)&&due(m));if(!p.length&&!pb.length)return;p.concat(pb).forEach(m=>{m.ts=now;m.env=1});guardaP();
- if(pb.length)await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'movborra',movs:pb.map(b=>({id:b.ref,p:b.p}))})),'xl_movborra_'+now.toString(36));
+ if(pb.length){if(window.manda)mandaBorra(pb);else await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'movborra',movs:pb.map(b=>({id:b.ref,p:b.p}))})),'xl_movborra_'+now.toString(36))}
  if(p.length)await window.ADPenviar(new TextEncoder().encode(JSON.stringify({tipo:'mov',movs:p.map(({env,ok,res,ts,...m})=>m)})),'xl_movsync_'+now.toString(36))}catch(e){console.error('autoMov',e)}}
 window.addEventListener('xlcodes',()=>setTimeout(autoMov,20000));setInterval(()=>{if(!document.hidden)autoMov()},60000);window.addEventListener('online',()=>setTimeout(autoMov,3000));
 async function reenvia(){const pb=PEND.filter(m=>!m.ok&&m.t==='BORRA');if(pb.length)mandaBorra(pb);const p=PEND.filter(m=>!m.ok&&m.t!=='BORRA');if(!p.length)return;const out=$('ivPend');PEND=PEND.filter(m=>m.ok||m.t==='BORRA');guardaP();await envia(p.map(({env,ok,res,...m})=>m),out.querySelector('.p'))}
