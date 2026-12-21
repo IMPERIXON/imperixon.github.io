@@ -543,7 +543,10 @@ const msg=t=>$('oM').textContent=t||'';
 const expira=()=>{setTok(null);show(true);$('oE').textContent='La sesión de Drop venció. Vuelve a entrar.';return new Error('auth')};
 async function api(p,opt){const o=opt||{};const r=await fetch(API+p,{method:o.method||'GET',headers:Object.assign({Authorization:'Bearer '+tok()},o.body?{'Content-Type':'application/json'}:{}),body:o.body?JSON.stringify(o.body):undefined});
  if(r.status===401)throw expira();if(o.raw){if(!r.ok)throw new Error('HTTP '+r.status);return r}const j=await r.json().catch(()=>({}));if(!r.ok){const m=Array.isArray(j.message)?j.message.join(', '):j.message;throw new Error(m||('HTTP '+r.status))}return j}
-const lista=r=>(r&&r.data&&(r.data.orders||r.data.items))||[];
+/* 21/12: Drop renombró «Aurelio Skin Crema Corporal Masculina» a «Aurelio Skin Crema» (mismo productId): se reconoce el producto por su ID. PIDN0 = fijos; LS pidNom = aprendidos (ID → nombre del inventario). */
+const PIDN0={'6b0e0145e3cc4b40c7e0d01e':'Aurelio Skin Crema Corporal Masculina'};
+const normPid=a=>{try{const X=window.XLD;const M=LS.get('pidNom',{});let ch=false;a.forEach(o=>(o&&o.productSnapshots||[]).forEach(p=>{const n=String(p.productName||'').trim();const id=p.productId;if(!id||!n)return;let c=PIDN0[id];if(!c&&X&&X.invk){const k=X.key(n);const inv=X.invk[k]||X.invk[X.key(X.name(n))];if(inv){if(M[id]!==inv&&!M[id]){M[id]=inv;ch=true}return}c=M[id]}if(c&&c!==n){p.nombreDrop=n;p.productName=c}}));if(ch)LS.set('pidNom',M)}catch(e){}return a};
+const lista=r=>normPid((r&&r.data&&(r.data.orders||r.data.items))||[]);
 const prods=o=>(o.productSnapshots||[]).map(p=>p.quantity+'× '+(p.productName||p.sku)).join(', ');
 const und=o=>(o.productSnapshots||[]).reduce((s,p)=>s+(p.quantity||0),0);
 const oi=o=>o.orderInfo||{};const sh=o=>o.shipping||{};
@@ -571,7 +574,7 @@ function tarjeta(o,conCheck){const[t0,cl]=estado(o);const c=el('div','dv'+(cl?' 
  const top=el('div','b');top.style.marginTop='0';
  if(conCheck){const ck=document.createElement('input');ck.type='checkbox';ck.className='ck';ck.checked=SEL.has(o.id);ck.onchange=()=>{ck.checked?SEL.add(o.id):SEL.delete(o.id);botones()};top.append(ck)}
  const tit=el('div','c',guia(o)||prods(o)||'(sin productos)');tit.style.flex='1';top.append(tit,el('span','tag '+(cl==='mal'?'r':cl==='pen'?'a':'g'),t0));c.append(top);
- if(guia(o))c.append(el('div',null,prods(o)));
+ if(guia(o))c.append(el('div',null,prods(o)));{const nd=new Set((o.productSnapshots||[]).map(p=>String(p.productName||p.sku||'').trim().toLowerCase())).size;if(nd>1){const wv=el('div','dv pen','⚠ Lleva '+nd+' productos distintos. La guía de la paquetera solo muestra uno: al imprimir se agrega la lista en la etiqueta. Empaca todos.');wv.style.cssText='margin:6px 0;font-size:12px;font-weight:600';c.append(wv)}}
  c.append(el('div','p',['#'+oi(o).orderNumber,o.courierSnapshot&&o.courierSnapshot.name,oi(o).dispatchedAt?hm(oi(o).dispatchedAt):hm(oi(o).createdAt)].filter(Boolean).join(' · ')));
  if(!guia(o)&&!(o.address&&o.address.stateId&&o.address.cityId))c.append(el('div','p','Falta departamento o ciudad: corrígela en Drop'));
  const b=el('div','b');
@@ -1131,7 +1134,7 @@ function resPrep(){const S=pGet(PFE||PF());let T=0,V=0;const Q={};const f=PL.map
 const pGet=f=>{const x=LS.get('prepSal_'+f,null)||{};x.g=x.g||{};x.ent=x.ent||{};x.fuera=x.fuera||[];x.rep=x.rep||{};x.man=x.man||{};x.mans=x.mans||[];x.ver=x.ver||[];return x};const pSet=(f,x)=>LS.set('prepSal_'+f,x);
 const LOTC=new Map();let PL=[],PIDX=new Map(),PFE=null,PT=0;
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
- await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,lab:o.labelUrl||'',q:(o.courierSnapshot&&o.courierSnapshot.name)||(o.courier&&o.courier.name)||'',u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', ')})),gs:[]})}));
+ await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,lab:o.labelUrl||'',q:(o.courierSnapshot&&o.courierSnapshot.name)||(o.courier&&o.courier.name)||'',u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', '),m:new Set((o.lines||[]).map(l=>String(l.productName||'').trim().toLowerCase())).size})),gs:[]})}));
  PL=ls.filter(b=>LOTC.has(b.id));PIDX=new Map();PL.forEach(b=>LOTC.get(b.id).all.forEach(g=>PIDX.set(g.k,{b,g})));PT=Date.now();refrescaCx()}
 let PCXW=new Set();const PMIO=new Map();
 function refrescaCx(){const cx=new Set(LS.get('canceladasApp',[]).map(x=>x.id));const cw=new Set();ALL.concat(DES).forEach(o=>{if(esCx(o))cx.add(o.id);else if(cxDrop(o)||String(oi(o).status)==='cancelled')cw.add(o.id)});PCXW=cw;PL.forEach(b=>{const L=LOTC.get(b.id);L.gs=L.all.filter(g=>!cx.has(g.id));L.cx=L.all.filter(g=>cx.has(g.id));L.cw=L.gs.filter(g=>cw.has(g.id))});return cx}
@@ -1148,6 +1151,7 @@ async function prepScan(raw){const f=PFE;const S=pGet(f);let k=gk(raw);const CXs
  S.g[k]={l:b.id,t:Date.now(),u:UNOM};PMIO.set(k,Date.now());pSet(f,S);psPub({a:'g',f,k,l:b.id,t:S.g[k].t});
  const n=L.gs.filter(g=>S.g[g.k]).length,t=L.gs.length;pintaPrepL();
  if(PCXW.has(h.g.id))return{ok:false,txt:'⚠ CANCELADA POR DROP · '+h.g.c,sub:'Quedó escaneada y sigue contando ('+nm+': '+n+' de '+t+'). Si no debe salir, sácala de la caja y toca "Cancelar en la app" en el lote.'};
+ if(h.g.m>1)return{ok:true,txt:'⚠ '+h.g.m+' PRODUCTOS · '+h.g.c,sub:'EMPACA TODOS: '+h.g.p+' · '+nm+': '+n+' de '+t+(n===t?' · completo':'')};
  return{ok:true,txt:h.g.c,sub:nm+': '+n+' de '+t+(n===t?' · completo':'')+' · '+h.g.p}}
 async function impFaltan(gs,txt,btn){if(!gs.length)return;if(!confirm('¿Imprimir '+gs.length+(gs.length===1?' guía':' guías')+' en la LABEL 4?\n\n'+gs.map(g=>g.c).join(', ')))return;if(btn){btn.disabled=true;btn.textContent='Preparando…'}
  try{const os=gs.map(g=>DES.find(o=>o.id===g.id)||ALL.find(o=>o.id===g.id)||{id:g.id,shipping:{labelUrl:g.lab,shipmentNumber:g.c},productSnapshots:[]}).filter(o=>sh(o).labelUrl);
@@ -1396,7 +1400,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='21/12 13:10';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='21/12 15:20';
 async function psTopic(){if(PSY.topic)return PSY.topic;const code=localStorage.getItem(IMPK);if(!code)return null;return PSY.topic=(await deriva(code)).topic+'-prep'}
 function psPub(ev){ev.u=UNOM;const Q=LS.get('psOut',[]);Q.push({i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),ev});LS.set('psOut',Q.slice(-2000));psFlush()}
 let psF=false,psBo=2000,psT=0,psOtra=false,psFT=0;const psTmo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tiempo agotado')),ms))]);
