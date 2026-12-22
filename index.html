@@ -93,6 +93,7 @@ h2{color:#5b6b75}
 /* 22/12 · 2.0c: pestañas abajo con íconos, botones grandes, inicio y modo oscuro */
 body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 nav.tabs{position:fixed!important;left:0;right:0;bottom:0;top:auto!important;z-index:30;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom))!important;border-top:1px solid var(--line);border-bottom:0!important;display:flex;gap:2px;background:rgba(255,255,255,.97)!important;box-shadow:0 -2px 12px rgba(16,24,40,.06);overflow:visible}
+[hidden]{display:none!important}nav.tabs button[hidden]{display:none!important}
 nav.tabs button{flex:1 1 0!important;min-height:56px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px!important;padding:0 2px!important;border:0!important;background:transparent!important;color:#64748b!important;box-shadow:none!important;border-radius:12px!important}
 nav.tabs button::before{content:'';width:24px;height:24px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
 nav.tabs button[aria-selected=true]{color:var(--acc)!important;background:rgba(15,76,92,.09)!important;box-shadow:none!important;font-weight:700}
@@ -1564,7 +1565,7 @@ async function pinPide(cambiar){if(UID)return;const tp=await estTopic().catch(()
  document.body.append(o);setTimeout(()=>i.focus(),100)}
 window.pinPide=pinPide;
 /* 22/12 · 2.0c: INICIO con resumen del día en Ronda (pendientes, despachadas hoy, unidades, alertas) + botón de modo oscuro */
-function pintaHoy(){const R=$('pR');if(!R)return;let H=$('hoyC');if(!H){H=el('div');H.id='hoyC';const h1=R.querySelector('h1');(h1||R.firstChild).after(H)}
+function pintaHoy(){const R=$('pR');if(!R)return;if(UID){const h0=$('hoyC');if(h0)h0.remove();return}let H=$('hoyC');if(!H){H=el('div');H.id='hoyC';const h1=R.querySelector('h1');(h1||R.firstChild).after(H)}
  const tx=id=>{const e=$(id);const v=e?e.textContent.trim():'';return v&&v!=='–'?v:'–'};const al=window.INVALERT||null;
  const T=[['Pendientes',tx('oP'),()=>{$('tO').click();try{subtab('P')}catch(e){}}],['Despachadas hoy',tx('oH'),()=>{$('tO').click();try{subtab('D')}catch(e){}}],['Unidades pendientes',tx('oF'),()=>{$('tO').click();try{subtab('P')}catch(e){}}],[al&&(al.a||al.b)?'Agotados / bajos':'Inventario',al?(al.a+' / '+al.b):'ver',()=>$('tI').click(),al&&(al.a||al.b)]];
  H.innerHTML='';T.forEach(([l,v,f,mal])=>{const d=el('div',mal?'al':'');d.setAttribute('role','button');d.tabIndex=0;d.append(el('b',null,v),el('span',null,l));d.onclick=f;H.append(d)})}
