@@ -51,14 +51,14 @@ input{font:14px system-ui,sans-serif;min-height:40px;border-radius:10px;border:1
 .c{font-weight:600}.p{color:var(--mut);font-size:12px}.b{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}.b button,.sm{min-height:32px;font-size:12px;padding:0 10px;border-radius:8px}
 .ck{width:20px;min-height:20px;height:20px;flex:0 0 20px;accent-color:var(--acc)}
 a{color:var(--acc)}
-#sc{position:fixed;inset:0;background:#000;color:#fff;z-index:9;display:none}#sc.v{display:block}
+#sc{position:fixed;inset:0;background:#000;color:#fff;z-index:40;display:none}#scF{position:absolute;right:14px;top:150px;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:rgba(20,20,20,.85);color:#fff;font-weight:800;font-size:16px}#scF.on{background:#facc15;color:#111}#sc.v{display:block}
 #sc video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cnt{position:absolute;top:14px;left:14px;background:rgba(30,30,30,.85);border-radius:22px;padding:8px 18px;font-weight:800;font-size:20px}
 .frame{position:absolute;left:7%;right:7%;top:30%;height:26%;border:3px solid rgba(255,255,255,.9);border-radius:22px}
 .frame.hit{border-color:#5fd35f;box-shadow:0 0 0 8px rgba(95,211,95,.35)}
 .last{position:absolute;left:7%;right:7%;top:58%;text-align:center;background:rgba(0,0,0,.6);border-radius:12px;padding:8px}#sc .p{color:#ddd}
 .side{position:absolute;top:14px;right:14px;background:rgba(20,20,20,.85);border-radius:18px;padding:12px;display:grid;gap:10px;font-weight:700}
-.done{position:absolute;left:50%;transform:translateX(-50%);bottom:28px;background:#16a34a;color:#fff;border:0;border-radius:28px;min-height:54px;padding:0 50px;font-size:18px}
+.done{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(28px + env(safe-area-inset-bottom));background:#16a34a;color:#fff;border:0;border-radius:28px;min-height:54px;padding:0 50px;font-size:18px}
 .msg{min-height:18px;text-align:center;font-weight:500;font-size:13px;margin:8px 0}
 .tabs{display:flex;gap:5px;position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}.tabs button{flex:1 1 auto;min-height:38px;font-size:11.5px;padding:0 6px;border:1px solid #cfd4dc;background:#fff;color:#374151;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;box-shadow:0 2px 6px rgba(17,24,39,.3)}
 .ronda{width:100%;min-height:80px;font-size:24px;border-radius:16px;background:var(--acc);border:0;color:#fff;font-weight:700}.ronda:disabled{opacity:.6}
@@ -146,7 +146,7 @@ html.oscuro body{background:#0e1316}html.oscuro section,html.oscuro .ivHoja{filt
 <div id="sc"><video id="v" playsinline muted></video><div class="cnt" id="cnt">Escaneado: 0</div>
 <div class="side"><label>Continuo <input type="checkbox" id="cont" checked style="width:auto;min-height:0"></label><label>Sonido <input type="checkbox" id="snd" checked style="width:auto;min-height:0"></label></div>
 <div class="frame" id="fr"></div><div class="last"><div class="c" id="lc">Apunta al código</div><div class="p" id="lp"></div></div>
-<button class="done" id="done">LISTO</button></div>
+<button id="scF">Flash</button><button class="done" id="done">LISTO</button></div>
 <script>try{const m=location.hash.match(/[#&]u=([a-z0-9]+)/);if(m){localStorage.setItem('perfilU',m[1]);localStorage.removeItem('ghTok');localStorage.removeItem('admOk');const d=location.hash.match(/[#&]dt=([^&]+)/);if(d)localStorage.setItem('dropTok',decodeURIComponent(d[1]))}}catch(e){}</script>
 <script>
 {
@@ -479,10 +479,14 @@ $('fFoto').onchange=e=>{fotos([...e.target.files]);e.target.value=''};$('fGal').
 let st=null,loop=null,lastC='',lastT=0;
 const hit=raw=>{const f=findAll(raw);if(!f.length)return;const c=f[0];if(c===lastC&&Date.now()-lastT<2500)return;lastC=c;lastT=Date.now();const r=add(c);beep();try{navigator.vibrate&&navigator.vibrate(70)}catch(e){}
   $('lc').textContent=c+(r.r?' (ya estaba)':'');$('lp').textContent=prod(c);$('fr').classList.add('hit');setTimeout(()=>$('fr').classList.remove('hit'),450);if(!$('cont').checked)stop()};
-const stop=()=>{$('sc').classList.remove('v');clearInterval(loop);loop=null;if(st){st.getTracks().forEach(t=>t.stop());st=null}};
+const stop=()=>{$('sc').classList.remove('v');try{pF(false)}catch(e){}document.body.classList.remove('escOn');clearInterval(loop);loop=null;if(st){st.getTracks().forEach(t=>t.stop());st=null}};
 $('done').onclick=stop;
+ /* 22/12 2.0: flash en el escáner de Devoluciones (busca la cámara trasera que tenga flash) */
+ const capT=t=>{try{return !!(t&&t.getCapabilities&&t.getCapabilities().torch)}catch(e){return false}};let scOn=false;const pF=on=>{scOn=on;$('scF').classList.toggle('on',on);$('scF').textContent=on?'Flash ON':'Flash'};
+ $('scF').onclick=async()=>{if(!st)return;const on=!scOn;$('scF').disabled=true;try{let t=st.getVideoTracks()[0];if(on&&!capT(t)){$('lp').textContent='Buscando la cámara con flash…';const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const act=t.getSettings?t.getSettings().deviceId:'';for(const d of ds){if(d.deviceId===act)continue;let s2=null;try{s2=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:d.deviceId},width:{ideal:1920},height:{ideal:1080}}})}catch(e){continue}const t2=s2.getVideoTracks()[0];const fm=(t2.getSettings&&t2.getSettings().facingMode)||'';if(capT(t2)&&fm!=='user'){st.getTracks().forEach(x=>x.stop());st=s2;const v=$('v');v.srcObject=st;await v.play();t=t2;break}s2.getTracks().forEach(x=>x.stop())}$('lp').textContent=''}
+  if(!capT(t)){if(on)$('lp').textContent='Este teléfono no deja encender el flash desde la app';pF(false);return}await t.applyConstraints({advanced:[{torch:on}]});pF(on)}catch(e){$('lp').textContent='No se pudo encender el flash';pF(false)}finally{$('scF').disabled=false}};
 const loadZX=()=>new Promise((res,rej)=>{if(window.ZXing)return res(window.ZXing);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>res(window.ZXing);s.onerror=rej;document.head.append(s)});
-$('open').onclick=async()=>{$('sc').classList.add('v');$('lc').textContent='Apunta al código';$('lp').textContent='';
+$('open').onclick=async()=>{$('sc').classList.add('v');document.body.classList.add('escOn');$('lc').textContent='Apunta al código';$('lp').textContent='';
   try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});const v=$('v');v.srcObject=st;await v.play();
     let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['code_128','qr_code','code_39','ean_13','itf']})}catch(e){try{det=new BarcodeDetector()}catch(e2){}}}
     if(det){loop=setInterval(async()=>{try{const r=await det.detect(v);r.forEach(x=>hit(x.rawValue))}catch(e){}},250)}
@@ -1494,7 +1498,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 16:45 · 2.0';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 16:35 · 2.0b';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
