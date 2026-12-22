@@ -1491,10 +1491,10 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 06:00 · 2.0';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 16:10 · 2.0';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
-const APPN=2026122301;window.APPV=APPV;window.APPN=APPN;
+const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
 const FBE='https://altamira-despachos-default-rtdb.firebaseio.com';let ESTT=null;
 async function estTopic(){if(ESTT)return ESTT;const code=localStorage.getItem(IMPK);if(!code)return null;return ESTT=(await deriva(code)).topic+'-est'}
 const nomDev=()=>UID?(UNOM||'usuario'):(localStorage.getItem('nomDisp')?localStorage.getItem('nomDisp')+' (admin)':'Administrador sin nombre');
