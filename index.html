@@ -1180,7 +1180,7 @@ function escaner(o){cierraEsc();
  const bF=el('button',null,'Leer guía dañada'),bE=el('button',null,'Escribir'),bL=el('button',null,'LISTO');
  [bF,bE].forEach(b=>b.style.cssText='flex:1;min-height:50px;border-radius:14px;background:rgba(255,255,255,.92);color:#111;border:0');bL.style.cssText='flex:1.2;min-height:50px;border-radius:14px;background:#16a34a;color:#fff;border:0;font-size:17px';
  bot.append(bF,bE,bL);const bT=el('button',null,'Flash');bT.style.cssText='position:absolute;right:12px;top:62px;min-height:46px;padding:0 16px;border-radius:23px;background:rgba(20,20,20,.8);color:#fff;border:1px solid rgba(255,255,255,.6);font-weight:700;display:none';W.append(v,fr,tt,info,bot,bT);document.body.append(W);
- const st={W,v,stream:null,loop:null,rd:null,last:'',lt:0,busy:false,alCerrar:o.alCerrar,pintaRes};ESC=st;
+ const st={W,v,stream:null,loop:null,rd:null,last:'',lt:0,busy:false,alCerrar:o.alCerrar,pintaRes:()=>{pintaRes();try{pintaBig()}catch(e){}}};ESC=st;
  const pintaT=on=>{st.fl=on;bT.textContent=on?'Flash ON':'Flash';bT.style.background=on?'#facc15':'rgba(20,20,20,.8)';bT.style.color=on?'#111':'#fff';try{localStorage.setItem('escFlash',on?'1':'')}catch(e){}};
  const capT=t=>{try{return !!(t&&t.getCapabilities&&t.getCapabilities().torch)}catch(e){return false}};
  const ponT=async on=>{if(st.tb||!st.stream)return;st.tb=true;bT.disabled=true;try{let t=st.stream.getVideoTracks()[0];
@@ -1498,7 +1498,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 16:50 · 2.0c';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 16:55 · 2.0c';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
