@@ -144,6 +144,18 @@ button[style*="rgb(31, 138, 76)"],button[style*="rgb(22, 163, 74)"]{background:v
 .ivi{border-left-color:var(--line)}.ivi.a{background:transparent;border-left-color:var(--amb)}.ivi.r{background:#fff0f5;border-left-color:var(--pink)}.ivi.r .ivt b{color:#be123c}
 [style*="rgb(254, 242, 242)"]{background:#fff0f5!important}[style*="rgb(255, 251, 235)"]{background:#fff7ed!important}
 html.oscuro{--panel:#c2e0eb;--soft:#a9d2e0;--line:#9cc9d8}html.oscuro .ronda,html.oscuro #rPS{filter:invert(1) hue-rotate(180deg)}
+/* 22/12 · 2.1b: más pequeño y sin rosado (pedido: letra y botones muy grandes, rosado feo) */
+:root{--pink:#06222e;--stop:#b42318;--amb:#b54708;--go:#06222e}
+body{font-size:14px}h1{font-size:20px;margin:6px 0 10px}h2{font-size:15px;margin:16px 0 6px}
+button,.btn{font-size:13px;min-height:38px;padding:0 12px;border-radius:10px}.b button,.sm{min-height:32px;font-size:12px;padding:0 10px;border-radius:8px}
+input,select{font-size:14px;min-height:40px}
+.ronda,#rPS{background:var(--ink)!important;color:#fff!important;min-height:52px!important;font-size:16px!important;border-radius:14px!important}html.oscuro .ronda,html.oscuro #rPS{filter:none}
+.card{padding:4px 14px;margin:8px 0;border-radius:14px}.dv{padding:10px 14px;margin:8px 0;border-radius:14px}.kp div,#hoyC>div{border-radius:14px}
+.kp{gap:8px;margin:10px 0}.kp div{padding:10px 6px}.kp b{font-size:20px}
+#hoyC{gap:8px;margin:6px 0 10px}#hoyC>div{padding:10px 12px}#hoyC b{font-size:22px}#hoyC .al b{color:#b42318}
+nav.tabs button{min-height:52px!important;font-size:10.5px!important}
+.tag.r{background:#fde8e8!important;color:#b42318!important}.ivi.r{background:#fef3f2}.ivi.r .ivt b{color:#b42318}
+input:focus{box-shadow:0 0 0 3px rgba(6,34,46,.12)}:focus-visible{outline-color:#06222e}
 
 </style><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#dff1f7"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet"><script>try{if(localStorage.getItem('oscuro')==='1')document.documentElement.classList.add('oscuro')}catch(e){}</script><link rel="apple-touch-icon" href="/icon-192-v2.png"><link rel="icon" type="image/png" href="/icon-192-v2.png"><meta name="mobile-web-app-capable" content="yes"></head><body><form hidden method='post' name='devoluciones'><input type='hidden' name='form-name' value='devoluciones' /><input name="bot"><textarea name="lote"></textarea></form>
 
@@ -1535,7 +1547,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 21:50 · 2.1';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 22:00 · 2.1b';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
