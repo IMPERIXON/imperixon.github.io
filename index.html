@@ -585,9 +585,15 @@ let D=null;
 function salidas(){const H=D.h;let pd={};try{pd=(window.PENDSAL&&window.PENDSAL())||{}}catch(e){pd={}}
  const MD={};Object.entries(H.d).forEach(([k,v])=>{const pr={};v[3].forEach(([i,q])=>{const n=H.P[i];pr[n]=(pr[n]||0)+q});MD[k]={g:v[0],u:v[1],pq:Object.fromEntries(Object.entries(v[2]).map(([a,b])=>[a,[b[0],b[1]]])),pr,pn:0}});
  Object.entries(pd).forEach(([k,v])=>{MD[k]={g:v.g,u:v.u,pq:v.pq,pr:v.pr,pn:v.pn||0,dr:1}});
+ /* 23/12: las guías pospuestas se restan del día en que se despacharon y se suman al día de salida al que se agregaron */
+ try{const PV=window.POSPV?Object.values(window.POSPV()):[];const prs=x=>(x.p||'').split(', ').map(t=>/^(\d+)×\s*(.+)$/.exec(t)).filter(Boolean).map(q=>[q[2],+q[1]]);
+  const mv=(x,k,sg)=>{if(sg<0&&!MD[k])return;const m=MD[k]||(MD[k]={g:0,u:0,pq:{},pr:{},pn:0});const L=prs(x),u=x.un||L.reduce((a,b)=>a+b[1],0);m.g+=sg;m.u+=sg*u;const q=x.q||'?';const a=m.pq[q]||(m.pq[q]=[0,0]);a[0]+=sg;a[1]+=sg*u;
+   L.forEach(([n,c])=>{const cs=[n];try{if(window.XLD&&window.XLD.name)cs.push(window.XLD.name(n))}catch(e){}const ks0=Object.keys(m.pr);let key=null;for(const z of cs){key=ks0.find(k=>k.toLowerCase().trim()===String(z).toLowerCase().trim());if(key)break}key=key||String(cs[cs.length-1]);m.pr[key]=(m.pr[key]||0)+sg*c;if(m.pr[key]<=0)delete m.pr[key]});
+   if(a[0]<=0)delete m.pq[q];if(sg<0)m.ps=(m.ps||0)+1;else m.pa=(m.pa||0)+1};
+  PV.forEach(x=>{if(!x||!x.f||x.sal===x.f)return;mv(x,x.f,-1);if(x.sal)mv(x,x.sal,1)})}catch(e){}
  const ks=Object.keys(MD).sort();const S=$('sD');const sel=S.value;S.innerHTML='';ks.slice().reverse().forEach(k=>{const o=el('option',null,fd(k)+' · '+N(MD[k].g)+' guías'+(MD[k].pn?' ('+N(MD[k].pn)+' por pasar al Excel)':''));o.value=k;S.append(o)});if(S.dataset.u&&Date.now()-(+S.dataset.u)<600000&&sel&&MD[sel])S.value=sel;else if(ks.length)S.value=ks[ks.length-1];S.onchange=()=>{S.dataset.u=Date.now();salidas()};
  const x=MD[S.value||ks[ks.length-1]];if(!x)return;$('sG').textContent=N(x.g);$('sU').textContent=N(x.u);const prs=Object.entries(x.pr);$('sP').textContent=prs.length;
- const Q=$('sQ');Q.innerHTML='';const pq=Object.entries(x.pq).sort((a,b)=>b[1][0]-a[1][0]);const qq=el('div','sxq');const PCOL={'Forza':'#2563eb','Cargo Expreso':'#dc2626','Multilogic':'#16a34a'};pq.forEach(([n,v])=>{const c=el('div');c.style.setProperty('--pc',PCOL[n]||'#6b7280');const g=el('div','pg',N(v[0]));g.append(el('small',null,v[0]===1?'guía':'guías'));c.append(el('div','pn',n),g,el('div','pu',N(v[1])+(v[1]===1?' unidad':' unidades')));qq.append(c)});Q.append(qq);Q.append(el('div','sxn',(x.dr?'Datos de Drop':'Datos del Excel')+(x.pn?' · '+N(x.pn)+' guías aún no están en el Excel (pasan solas)':'')));
+ const Q=$('sQ');Q.innerHTML='';const pq=Object.entries(x.pq).sort((a,b)=>b[1][0]-a[1][0]);const qq=el('div','sxq');const PCOL={'Forza':'#2563eb','Cargo Expreso':'#dc2626','Multilogic':'#16a34a'};pq.forEach(([n,v])=>{const c=el('div');c.style.setProperty('--pc',PCOL[n]||'#6b7280');const g=el('div','pg',N(v[0]));g.append(el('small',null,v[0]===1?'guía':'guías'));c.append(el('div','pn',n),g,el('div','pu',N(v[1])+(v[1]===1?' unidad':' unidades')));qq.append(c)});Q.append(qq);Q.append(el('div','sxn',(x.dr?'Datos de Drop':'Datos del Excel')+(x.ps?' · '+N(x.ps)+' guías pospuestas restadas (no salieron)':'')+(x.pa?' · '+N(x.pa)+' guías pospuestas de otro día que salen este día':'')+(x.pn?' · '+N(x.pn)+' guías aún no están en el Excel (pasan solas)':'')));
  const R=$('sR');R.innerHTML='';const pr=prs.slice().sort((a,b)=>b[1]-a[1]);const g=el('div','sxg');pr.forEach(([n,q])=>{const c=el('div');c.append(el('b',null,N(q)),el('span',null,n));c.title=n;g.append(c)});R.append(g)}
 const nz=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function inv(){const q=nz($('iQ').value).split(/\s+/).filter(Boolean);
@@ -1325,6 +1331,8 @@ let POSP={};
 async function loadPosp(){try{const tp=await estTopic();if(!tp)return;const j=await (await fetch(FBE+'/s/'+tp+'/posp.json',{cache:'no-store'})).json();POSP=j&&typeof j==='object'?j:{}}catch(e){}}
 async function pospPut(id,v){const tp=await estTopic();if(!tp)throw new Error('falta el código de la impresora en este teléfono');const r=await fetch(FBE+'/s/'+tp+'/posp/'+id+'.json',v?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)}:{method:'DELETE'});if(!r.ok)throw new Error('HTTP '+r.status);if(v)POSP[id]=v;else delete POSP[id]}
 const pospFuera=id=>{const x=POSP[id];return!!x&&x.sal!==(PFE||PF())};
+window.POSPV=()=>POSP;window.pospCuenta=b=>Object.values(POSP).filter(x=>x&&!x.sal&&x.b===b).length;
+setTimeout(()=>loadPosp().then(()=>{try{if(typeof salidas==='function')salidas()}catch(e){}}),2500);setInterval(()=>{if(document.visibilityState==='visible')loadPosp()},120000);
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
  await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,lab:o.labelUrl||'',q:(o.courierSnapshot&&o.courierSnapshot.name)||(o.courier&&o.courier.name)||'',u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', '),m:new Set((o.lines||[]).map(l=>String(l.productName||'').trim().toLowerCase())).size})),gs:[]})}));
  PL=ls.filter(b=>LOTC.has(b.id));PIDX=new Map();PL.forEach(b=>LOTC.get(b.id).all.forEach(g=>PIDX.set(g.k,{b,g})));
@@ -1621,7 +1629,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 16:20 · 2.3b';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 16:45 · 2.3c';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
