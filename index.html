@@ -156,6 +156,8 @@ input,select{font-size:14px;min-height:40px}
 nav.tabs button{min-height:52px!important;font-size:10.5px!important}
 .tag.r{background:#fde8e8!important;color:#b42318!important}.ivi.r{background:#fef3f2}.ivi.r .ivt b{color:#b42318}
 input:focus{box-shadow:0 0 0 3px rgba(6,34,46,.12)}:focus-visible{outline-color:#06222e}
+/* 23/12: lo último de cada pantalla quedaba debajo de las pestañas de abajo */
+.wrap{padding-bottom:calc(120px + env(safe-area-inset-bottom))!important}
 
 </style><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#dff1f7"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet"><script>try{if(localStorage.getItem('oscuro')==='1')document.documentElement.classList.add('oscuro')}catch(e){}</script><link rel="apple-touch-icon" href="/icon-192-v2.png"><link rel="icon" type="image/png" href="/icon-192-v2.png"><meta name="mobile-web-app-capable" content="yes"></head><body><form hidden method='post' name='devoluciones'><input type='hidden' name='form-name' value='devoluciones' /><input name="bot"><textarea name="lote"></textarea></form>
 
@@ -1080,7 +1082,7 @@ function pintaAct(){let c=$('actBox');if(!c){c=el('div');c.id='actBox';c.style.c
   if(!min){const sub=el('div',null,(a.q||'otro aparato')+' · '+hh(a.h||a.v));sub.style.cssText='opacity:.7;font-size:11px;margin-top:2px';r.append(sub);
    if(a.p!=null){const tr=el('div');tr.style.cssText='height:6px;background:#374151;border-radius:3px;margin-top:6px;overflow:hidden';const f=el('div');f.style.cssText='height:100%;background:'+col+';width:'+Math.max(3,Math.min(100,a.e==='ok'?100:a.p))+'%';tr.append(f);r.append(tr)}
    if(a.x&&a.x.length){const L=el('div');L.style.cssText='margin-top:6px;font-size:11.5px;line-height:1.45;opacity:.92';a.x.forEach(z=>L.append(el('div',null,z)));r.append(L)}}
-  c.append(r)}try{document.body.style.paddingBottom=(ACT.size?c.offsetHeight+24:0)+'px'}catch(e){}}
+  c.append(r)}try{document.body.style.paddingBottom=ACT.size?(c.offsetHeight+24)+'px':''}catch(e){}}
 async function actInicial(){try{const{topic}=await deriva(await codigo(true));if(!topic)return;const txt=await fetch('https://ntfy.sh/'+topic+'-ok/json?poll=1&since=10m',{cache:'no-store'}).then(r=>r.text());
  for(const l of txt.split('\n')){if(!l.trim())continue;try{const m=JSON.parse(l);if(m.event==='message'&&/^act:/.test(m.message||'')){const a=JSON.parse(m.message.slice(4));if(a.d!==DEVID){ACT.set(a.i,Object.assign({},ACT.get(a.i)||{},a,{v:(m.time||0)*1000}))}}}catch(e){}}pintaAct()}catch(e){}}
 setTimeout(actInicial,6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(actInicial,2000)});
@@ -1547,7 +1549,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='22/12 22:05 · 2.1b';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 08:10 · 2.1c';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
