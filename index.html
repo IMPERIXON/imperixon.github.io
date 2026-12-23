@@ -684,9 +684,34 @@ const estado=o=>{const s=String(oi(o).status||'');if(ESTA[s])return ESTA[s];retu
 const enXL=o=>{const X=window.XLCODES;if(!X||!guia(o))return null;const g=guia(o);return X.has(g)||X.has(g.replace(/-1$/,''))||X.has(g+'-1')};
 async function anulaXL(os,bt,sin){const cs=[...new Set(os.flatMap(o=>{const g=guia(o);return[g,g.replace(/-1$/,''),g+'-1']}))];if(!sin&&!confirm('¿Marcar '+os.length+(os.length===1?' guía':' guías')+' como CANCELADA en el Excel?\n\nEn SALIDA se quita la paquetería (ya no cuentan para Forza ni Cargo Expreso) y las unidades regresan al inventario.'))return;bt.disabled=true;bt.textContent='Enviando a la computadora…';try{const job='xl_anula_'+Date.now().toString(36);const r=await manda(new TextEncoder().encode(JSON.stringify({tipo:'anula',codigos:cs})),job,'xl:'+job,180000);if(r){const t=r.split(':').slice(2).join(':');if(/ERROR/.test(t)){bt.disabled=false;bt.textContent='Reintentar';alert('Excel: '+t)}else{os.forEach(o=>cxApp(o));if(window.XLCODES)cs.forEach(c=>window.XLCODES.delete(c));if(!sin)alert('Listo · '+t);pinta()}}else bt.textContent='Enviado: se hace cuando la computadora esté encendida'}catch(e){bt.disabled=false;bt.textContent='No se pudo: '+e.message}}
 let PEN=[],DES=[],ALL=[],SEL=new Set(),vista='hoy',sub='P',ocupado=false,PDF=null;
-function filtro(a){const q=$('oQ').value.trim().toLowerCase().replace(/\s+/g,'');if(!q)return a;
+/* 23/12: filtros de Pendientes/Despachadas: paquetera, tienda, antigüedad, tipo de orden y si hay producto */
+let FIL={c:'',s:'',e:'',t:'',k:''},SSC=null;
+const hayFil=()=>Object.values(FIL).some(Boolean);
+const diaL=d=>{d=new Date(d);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+const diasDe=o=>{const a=new Date(oi(o).createdAt),h=new Date();return Math.round((new Date(h.getFullYear(),h.getMonth(),h.getDate())-new Date(a.getFullYear(),a.getMonth(),a.getDate()))/864e5)};
+function stockFuera(){const key=PEN.map(o=>o.id).join(',').length+':'+PEN.length;if(SSC&&SSC.k===key)return SSC.f;let f=null;try{if(typeof sinStock==='function'){const ss=sinStock(PEN);if(!ss.err)f=new Set(ss.fuera.map(o=>o.id))}}catch(e){}SSC={k:key,f};return f}
+function pasaFil(o){if(FIL.c&&((o.courierSnapshot||{}).name||'?')!==FIL.c)return false;if(FIL.s&&((o.seller||{}).name||'?')!==FIL.s)return false;
+ if(FIL.e){const d=diasDe(o);if(FIL.e==='0'&&d!==0||FIL.e==='1'&&d!==1||FIL.e==='2'&&d<2)return false}
+ if(FIL.t){const n=(o.productSnapshots||[]).length,u=(o.productSnapshots||[]).reduce((x,p)=>x+(p.quantity||0),0);if(FIL.t==='1'&&n!==1||FIL.t==='v'&&n<2||FIL.t==='u'&&u!==1||FIL.t==='m'&&u<2)return false}
+ if(FIL.k&&sub==='P'){const f=stockFuera();if(f){if(FIL.k==='si'&&f.has(o.id)||FIL.k==='no'&&!f.has(o.id))return false}}
+ return true}
+function pintaFil(){let B=$('oFT'),P=$('oFP');if(!B){const row=$('oQ').parentElement;B=el('button',null,'');B.id='oFT';B.style.cssText='width:100%;margin-top:8px;text-align:left';P=el('div','card');P.id='oFP';P.hidden=true;row.after(B,P);B.onclick=()=>{P.hidden=!P.hidden;pintaFil()}}
+ const n=Object.values(FIL).filter(Boolean).length;B.textContent='Filtros'+(n?' · '+n+' activo'+(n>1?'s':'')+' · '+filtro(sub==='P'?PEN:ALL).length+' órdenes':'')+' '+(P.hidden?'▾':'▴');
+ if(P.hidden)return;P.innerHTML='';const base=PEN;
+ const cnt=f=>{const m={};base.forEach(o=>{const k=f(o);m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+ const sel=(k,t,ops)=>{const L=el('label','p');L.style.cssText='display:grid;gap:2px';L.append(el('span',null,t));const S=el('select');[['','Todas']].concat(ops).forEach(([v,x])=>{const O=el('option',null,x);O.value=v;S.append(O)});S.value=FIL[k];S.onchange=()=>{FIL[k]=S.value;if(PSEL.size)aplicaP();else pinta()};L.append(S);return L};
+ const g=el('div');g.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0';
+ const ed=d=>base.filter(o=>d(diasDe(o))).length;
+ g.append(sel('c','Paquetera',cnt(o=>(o.courierSnapshot||{}).name||'?').map(([k,v])=>[k,k+' ('+v+')'])),
+  sel('s','Tienda',cnt(o=>(o.seller||{}).name||'?').map(([k,v])=>[k,k+' ('+v+')'])),
+  sel('e','Antigüedad',[['0','De hoy ('+ed(d=>d===0)+')'],['1','De ayer ('+ed(d=>d===1)+')'],['2','De 2 días o más ('+ed(d=>d>=2)+')']]),
+  sel('t','Tipo de orden',[['1','Un solo producto'],['v','Varios productos'],['u','1 unidad'],['m','2 unidades o más']]));
+ if(sub==='P'){const f=stockFuera();g.append(sel('k','Producto en bodega',f?[['si','Hay producto ('+(base.length-f.size)+')'],['no','Falta producto ('+f.size+')']]:[]));}
+ P.append(g);if(n){const q=el('button','sm','Quitar filtros');q.onclick=()=>{FIL={c:'',s:'',e:'',t:'',k:''};if(PSEL.size)aplicaP();else pinta()};P.append(q)}
+ const pc=cnt(o=>(o.courierSnapshot||{}).name||'?');const res=el('div','p','Pendientes por paquetera: '+pc.map(([k,v])=>k+' '+v).join(' · '));res.style.marginTop='6px';P.append(res)}
+function filtro(a){if(hayFil())a=a.filter(pasaFil);const q=$('oQ').value.trim().toLowerCase().replace(/\s+/g,'');if(!q)return a;
  return a.filter(o=>{const g=guia(o).toLowerCase();if(g&&g.includes(q))return true;return[oi(o).orderNumber,prods(o),o.shopify&&o.shopify.orderNumber].join(' ').toLowerCase().replace(/\s+/g,'').includes(q)})}
-function botones(){const n=PEN.filter(o=>SEL.has(o.id)).length;$('oDS').textContent='Despachar seleccionadas ('+n+')';$('oDS').disabled=!n||ocupado;const q=$('oQ').value.trim(),v=q?filtro(PEN):PEN;$('oDT').textContent=q?'Despachar las '+v.length+' que se ven':'Despachar todas ('+PEN.length+')';$('oDT').disabled=!v.length||ocupado}
+function botones(){const n=PEN.filter(o=>SEL.has(o.id)).length;$('oDS').textContent='Despachar seleccionadas ('+n+')';$('oDS').disabled=!n||ocupado;const q=$('oQ').value.trim()||hayFil(),v=q?filtro(PEN):PEN;$('oDT').textContent=q?'Despachar las '+v.length+' que se ven':'Despachar todas ('+PEN.length+')';$('oDT').disabled=!v.length||ocupado}
 function subtab(k){sub=k;for(const x of['P','D','R','C','T']){$('os'+x).setAttribute('aria-selected',x===k);$('op'+x).hidden=x!==k}
  $('oQ').hidden=k==='L';$('oQ').placeholder=k==='P'?'Buscar por producto o # de orden':'Buscar por guía, producto o # de orden';LS.set('dropSub',k);pinta();if(k==='L')cargaLotes()}
 function seguimiento(o){const d=el('div');d.hidden=true;(oi(o).statusTimeline||[]).forEach(s=>d.append(el('div','p','• '+(s.label||s.status)+' — '+hm(s.occurredAt))));
@@ -716,17 +741,17 @@ function lista_(cont,arr,conCheck,vacio){cont.innerHTML='';arr.slice(0,300).forE
 /* 23/12: elegir qué productos despachar (marca las órdenes de esos productos) */
 let PSEL=new Set(),PMIX=false;
 const prodsO=o=>(o.productSnapshots||[]).map(p=>p.productName||p.sku||'?');
-function aplicaP(){SEL.clear();if(PSEL.size)for(const o of PEN){const ps=prodsO(o);if(ps.length&&(PMIX?ps.some(n=>PSEL.has(n)):ps.every(n=>PSEL.has(n))))SEL.add(o.id)}pinta()}
-function resumenPend(){const C=$('oRP');if(!C)return;C.innerHTML='';const m={};for(const o of PEN)for(const p of(o.productSnapshots||[])){const n=p.productName||p.sku||'?';const x=m[n]||(m[n]={u:0,o:new Set()});x.u+=p.quantity||0;x.o.add(o.id)}
+function aplicaP(){SEL.clear();if(PSEL.size)for(const o of filtro(PEN)){const ps=prodsO(o);if(ps.length&&(PMIX?ps.some(n=>PSEL.has(n)):ps.every(n=>PSEL.has(n))))SEL.add(o.id)}pinta()}
+function resumenPend(){const C=$('oRP');if(!C)return;C.innerHTML='';const m={};const PV=filtro(PEN);for(const o of PV)for(const p of(o.productSnapshots||[])){const n=p.productName||p.sku||'?';const x=m[n]||(m[n]={u:0,o:new Set()});x.u+=p.quantity||0;x.o.add(o.id)}
  for(const n of[...PSEL])if(!m[n])PSEL.delete(n);
  const e=Object.entries(m).sort((a,b)=>b[1].u-a[1].u);const mx=Math.max(1,...e.map(x=>x[1].u));
  $('oRT').textContent='Elegir productos · '+e.length+' productos · '+N(e.reduce((s,x)=>s+x[1].u,0))+' u '+(PSEL.size?'· '+PSEL.size+' elegido'+(PSEL.size>1?'s ':' '):'')+(C.hidden?'▾':'▴');
  if(e.length){const h=el('div','p','Marca los productos que quieres despachar. Se marcan sus órdenes y luego tocas «Despachar seleccionadas».');h.style.margin='6px 0';C.append(h);
   const lm=el('label','p');lm.style.cssText='display:flex;gap:8px;align-items:center;margin:0 0 6px';const cm=el('input');cm.type='checkbox';cm.checked=PMIX;cm.style.cssText='width:20px;height:20px;min-height:0;flex:none';cm.onchange=()=>{PMIX=cm.checked;aplicaP()};lm.append(cm,document.createTextNode('Incluir órdenes que también traen otros productos'));C.append(lm)}
  e.forEach(([n,x])=>{const r=el('div','bar'),t=el('div','t');const ck=el('input');ck.type='checkbox';ck.checked=PSEL.has(n);ck.style.cssText='width:22px;height:22px;min-height:0;flex:none;margin-right:8px';ck.setAttribute('aria-label','Despachar '+n);ck.onclick=ev=>{ev.stopPropagation();ck.checked?PSEL.add(n):PSEL.delete(n);aplicaP()};
-  const solo=[...x.o].filter(id=>{const o=PEN.find(z=>z.id===id);return o&&prodsO(o).every(k=>k===n)}).length;
+  const solo=[...x.o].filter(id=>{const o=PV.find(z=>z.id===id);return o&&prodsO(o).every(k=>k===n)}).length;
   const nm=el('span');nm.style.cssText='display:flex;align-items:center;min-width:0';nm.append(ck,el('span',null,n));t.append(nm,el('b',null,N(x.u)+' u · '+x.o.size+(solo<x.o.size?' ('+(x.o.size-solo)+' mezcladas)':'')));const tr=el('div','track'),f=el('div','fill');f.style.width=Math.max(2,Math.round(x.u/mx*100))+'%';tr.append(f);r.append(t,tr);r.style.cursor='pointer';r.onclick=()=>{ck.click()};C.append(r)});
- if(PSEL.size){const sel=PEN.filter(o=>SEL.has(o.id)),mez=PEN.filter(o=>!SEL.has(o.id)&&prodsO(o).some(k=>PSEL.has(k))).length;const u=sel.reduce((a,o)=>a+(o.productSnapshots||[]).reduce((b,p)=>b+(PSEL.has(p.productName||p.sku||'?')?(p.quantity||0):0),0),0);
+ if(PSEL.size){const sel=PEN.filter(o=>SEL.has(o.id)),mez=PV.filter(o=>!SEL.has(o.id)&&prodsO(o).some(k=>PSEL.has(k))).length;const u=sel.reduce((a,o)=>a+(o.productSnapshots||[]).reduce((b,p)=>b+(PSEL.has(p.productName||p.sku||'?')?(p.quantity||0):0),0),0);
   const w=el('div','p','Marcadas '+N(sel.length)+(sel.length===1?' orden':' órdenes')+' · '+N(u)+' u de lo elegido'+(mez?' · '+mez+' mezcladas con otros productos NO se marcaron':''));w.style.cssText='margin:8px 0 2px;font-weight:600;color:var(--ink)';C.append(w);
   const q=el('button','sm','Quitar selección');q.style.marginTop='4px';q.onclick=()=>{PSEL.clear();aplicaP()};C.append(q)}
  if(!e.length)C.append(el('div','p','No hay pendientes'))}
@@ -857,7 +882,7 @@ window.pintaLotesRonda=(L,dia,hx)=>{return true;if(!tok())return false;L.append(
   if(!ls.length)L.append(el('div','p','Sin lotes en Drop ese día'));const r=el('div','bar'),t=el('div','t');t.append(el('b',null,'Total'),el('b',null,N(ls.reduce((s,b)=>s+(b.totalOrders||0),0))+' guías'+(hx?' · Excel: '+N(hx[0])+' guías · '+N(hx[1])+' u':'')));r.append(t);L.append(r)}).catch(()=>{L.innerHTML='';L.append(el('div','p','No se pudieron leer los lotes de Drop'))});return true};
 $('oLF').onchange=cargaLotes;
 function despHoy(){const h0=hoy0();return DES.filter(o=>oi(o).dispatchedAt&&new Date(oi(o).dispatchedAt).getTime()>=h0)}
-function pinta(){pintaRollo();
+function pinta(){pintaRollo();try{pintaFil()}catch(e){console.error(e)}
  $('osP').textContent='Pendientes '+N(PEN.length);$('osD').textContent='Despachadas '+N(desDia($('oDF').value,false).length+desDia($('oDF').value,true).length);$('osR').textContent='Recolectado';{const nC=DES.filter(o=>guia(o)&&esCx(o)).length;$('osC').textContent='Canceladas'+(nC?' '+N(nC):'')}$('osT').textContent='Todas';
  if(sub==='P'){resumenPend();lista_($('oLP'),filtro(PEN),true,$('oQ').value?'Ninguna pendiente coincide':'No hay órdenes pendientes')}
  if(sub==='D'){resumenDesp();const D0=filtro(desDia($('oDF').value,false));$('oVH').setAttribute('aria-selected',vista==='hoy');$('oVT').setAttribute('aria-selected',vista!=='hoy');
@@ -1201,7 +1226,7 @@ $('oB').onclick=async()=>{const em=$('oU').value.trim(),pw=$('oW').value;if(!em|
   if(!t){$('oE').textContent='Entré a Drop pero no pude leer las órdenes. Diagnóstico: '+forma(j2||j)+' | '+diag.join(', ');return}
   setTok(t);$('oW').value='';$('oE').textContent='';carga()}catch(e){$('oE').textContent='Sin conexión con Drop'}finally{$('oB').disabled=false}};
 $('oR').onclick=()=>{carga();leeRolloPC()};$('oX').onclick=()=>{if(confirm('¿Salir de Drop en este teléfono?')){setTok(null);PEN=[];DES=[];ALL=[];show(true)}};$('oQ').oninput=pinta;
-$('oDS').onclick=()=>despacha(PEN.filter(o=>SEL.has(o.id)).map(o=>o.id));$('oDT').onclick=()=>despacha(($('oQ').value.trim()?filtro(PEN):PEN).map(o=>o.id));
+$('oDS').onclick=()=>despacha(PEN.filter(o=>SEL.has(o.id)).map(o=>o.id));$('oDT').onclick=()=>despacha(($('oQ').value.trim()||hayFil()?filtro(PEN):PEN).map(o=>o.id));
 $('oVH').onclick=()=>{vista='hoy';pinta()};$('oVT').onclick=()=>{vista='todas';pinta()};
 for(const x of['P','D','R','C','T'])$('os'+x).onclick=()=>subtab(x);
 $('oMS').onclick=()=>{const pf=filtro(PEN);const all=pf.every(o=>SEL.has(o.id));pf.forEach(o=>all?SEL.delete(o.id):SEL.add(o.id));pinta()};
@@ -1562,7 +1587,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 10:30 · 2.1d';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 12:10 · 2.2';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
