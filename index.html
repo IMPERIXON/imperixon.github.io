@@ -1320,18 +1320,34 @@ const pqG=g=>{const q=String(g.q||'');if(/forza/i.test(q))return'Forza';if(/carg
 function resPrep(){const S=pGet(PFE||PF());let T=0,V=0;const Q={};const f=PL.map(b=>{const gs=LOTC.get(b.id).gs;const n=gs.filter(g=>S.g[g.k]).length;T+=gs.length;V+=n;gs.forEach(g=>{const p=pqG(g);const x=Q[p]||(Q[p]=[0,0]);x[1]++;if(S.g[g.k])x[0]++});return[(b.batchNumber||'Lote')+(S.ent[b.id]?' · entregado':''),n+' / '+gs.length]});const pq=Object.entries(Q).sort((a,b)=>b[1][1]-a[1][1]);pq.forEach(([p,[n,t]])=>f.push([p,n+' / '+t+(n>=t?' ✓':' · faltan '+(t-n)),1]));f.push(['Total',V+' / '+T,1]);return{T,V,f,pq}}
 const pGet=f=>{const x=LS.get('prepSal_'+f,null)||{};x.g=x.g||{};x.ent=x.ent||{};x.fuera=x.fuera||[];x.rep=x.rep||{};x.man=x.man||{};x.mans=x.mans||[];x.ver=x.ver||[];return x};const pSet=(f,x)=>LS.set('prepSal_'+f,x);
 const LOTC=new Map();let PL=[],PIDX=new Map(),PFE=null,PT=0;
+/* 23/12: guías pospuestas (despachadas pero sin producto): no cuentan en la salida de su día y se agregan a la salida del día que se preparen. Compartido en Firebase /posp/<orderId> */
+let POSP={};
+async function loadPosp(){try{const tp=await estTopic();if(!tp)return;const j=await (await fetch(FBE+'/s/'+tp+'/posp.json',{cache:'no-store'})).json();POSP=j&&typeof j==='object'?j:{}}catch(e){}}
+async function pospPut(id,v){const tp=await estTopic();if(!tp)throw new Error('falta el código de la impresora en este teléfono');const r=await fetch(FBE+'/s/'+tp+'/posp/'+id+'.json',v?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)}:{method:'DELETE'});if(!r.ok)throw new Error('HTTP '+r.status);if(v)POSP[id]=v;else delete POSP[id]}
+const pospFuera=id=>{const x=POSP[id];return!!x&&x.sal!==(PFE||PF())};
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
  await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,lab:o.labelUrl||'',q:(o.courierSnapshot&&o.courierSnapshot.name)||(o.courier&&o.courier.name)||'',u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', '),m:new Set((o.lines||[]).map(l=>String(l.productName||'').trim().toLowerCase())).size})),gs:[]})}));
- PL=ls.filter(b=>LOTC.has(b.id));PIDX=new Map();PL.forEach(b=>LOTC.get(b.id).all.forEach(g=>PIDX.set(g.k,{b,g})));PT=Date.now();refrescaCx()}
+ PL=ls.filter(b=>LOTC.has(b.id));PIDX=new Map();PL.forEach(b=>LOTC.get(b.id).all.forEach(g=>PIDX.set(g.k,{b,g})));
+ await loadPosp();{const vs=Object.values(POSP).filter(x=>x&&x.sal===f&&x.k&&!PIDX.has(x.k));if(vs.length){const b={id:'POSP_'+f,batchNumber:'POSPUESTAS',createdAt:new Date().toISOString(),totalOrders:vs.length,virtual:true};LOTC.set(b.id,{b,all:vs.map(x=>({id:x.id,k:x.k,c:x.c,lab:x.lab||'',q:x.q||'',u:x.un||0,p:x.p||'',m:x.m||1})),gs:[]});PL.push(b);LOTC.get(b.id).all.forEach(g=>PIDX.set(g.k,{b,g}))}}
+ PT=Date.now();refrescaCx()}
 let PCXW=new Set();const PMIO=new Map();
-function refrescaCx(){const cx=new Set(LS.get('canceladasApp',[]).map(x=>x.id));const cw=new Set();ALL.concat(DES).forEach(o=>{if(esCx(o))cx.add(o.id);else if(cxDrop(o)||String(oi(o).status)==='cancelled')cw.add(o.id)});PCXW=cw;PL.forEach(b=>{const L=LOTC.get(b.id);L.gs=L.all.filter(g=>!cx.has(g.id));L.cx=L.all.filter(g=>cx.has(g.id));L.cw=L.gs.filter(g=>cw.has(g.id))});return cx}
+function refrescaCx(){const cx=new Set(LS.get('canceladasApp',[]).map(x=>x.id));const cw=new Set();ALL.concat(DES).forEach(o=>{if(esCx(o))cx.add(o.id);else if(cxDrop(o)||String(oi(o).status)==='cancelled')cw.add(o.id)});PCXW=cw;PL.forEach(b=>{const L=LOTC.get(b.id);L.gs=L.all.filter(g=>!cx.has(g.id)&&!pospFuera(g.id));L.pp=L.all.filter(g=>pospFuera(g.id));L.cx=L.all.filter(g=>cx.has(g.id));L.cw=L.gs.filter(g=>cw.has(g.id))});return cx}
 const pintaPrepL=()=>{if(!ESC)pintaPrep()};
+async function pospScan(raw){const f=PFE||PF();let k=gk(raw);if(!PIDX.has(k)&&/^\d{2,8}$/.test(k)){const m=[...PIDX.keys()].filter(x=>x.endsWith(k));if(m.length===1)k=m[0];else if(m.length>1)return{ok:false,txt:k,sub:m.length+' guías terminan así: escribe más dígitos'}}
+ const h=PIDX.get(k);if(!h)return{ok:false,tipo:'fuera',txt:gfull(k),sub:'No está en los lotes del '+fd2(f)};
+ if(pospFuera(h.g.id))return{ok:true,dup:true,txt:'Ya estaba pospuesta · '+h.g.c,sub:h.g.p||''};
+ const x=POSP[h.g.id];const v={id:h.g.id,k:h.g.k,c:h.g.c,lab:h.g.lab||'',q:h.g.q||'',un:h.g.u||0,p:h.g.p||'',m:h.g.m||1,b:(x&&x.b)||(h.b.virtual?'':h.b.batchNumber||''),f:(x&&x.f)||f,t:Date.now(),u:UNOM||''};
+ try{await pospPut(h.g.id,v)}catch(e){return{ok:false,txt:h.g.c,sub:'No se pudo guardar: '+e.message}}
+ refrescaCx();try{logAcc('Pospuso la guía '+h.g.c+(h.g.p?' ('+h.g.p+')':''))}catch(e){}
+ return{ok:true,txt:'POSPUESTA · '+h.g.c,sub:(h.g.p||'')+' · no sale hoy'}}
+window.pospScan=pospScan;
 async function prepScan(raw){const f=PFE;const S=pGet(f);let k=gk(raw);const CXs=refrescaCx();
  if(!PIDX.has(k)&&/^\d{2,8}$/.test(k)){const m=[...PIDX.keys()].filter(x=>x.endsWith(k));if(m.length===1)k=m[0];else if(m.length>1)return{ok:false,txt:k,sub:m.length+' guías terminan así: escribe más dígitos'}}
  if(!PIDX.has(k)&&Date.now()-PT>20000){try{await cargaPrep()}catch(e){}}
  const h=PIDX.get(k);
  if(!h){if(!S.fuera.includes(k)){S.fuera.push(k);pSet(f,S)}pintaPrepL();return{ok:false,tipo:'fuera',txt:'OTRO LOTE / NO ES DE HOY · '+gfull(k),sub:'No pertenece a ningún lote del '+fd2(f)+'. Apártala.'}}
  const b=h.b,L=LOTC.get(b.id),nm=b.batchNumber||'Lote';
+ if(pospFuera(h.g.id)){const x=POSP[h.g.id];return{ok:false,tipo:'fuera',txt:'POSPUESTA · '+h.g.c,sub:'Se pospuso'+(x.u?' por '+x.u:'')+' (falta producto): no sale hoy. Apártala.'}}
  if(CXs.has(h.g.id)){const ca=cxInfo(h.g.id);return{ok:false,tipo:'cx',txt:'CANCELADA · '+h.g.c,sub:(ca?'Cancelada en la app'+(ca.u?' por '+ca.u:'')+' a las '+hh(ca.t):'Cancelada en el Excel')+' · es del '+nm+(h.g.p?' ('+h.g.p+')':'')+'. Sácala de la caja: no debe salir.'}}
  if(S.ent[b.id])return{ok:false,tipo:'fuera',txt:h.g.c,sub:'Ese lote ('+nm+') ya se entregó'};
  if(S.g[k]&&PMIO.has(k)&&Date.now()-PMIO.get(k)<30000)return{ok:true,dup:true,txt:'Ya escaneada · '+h.g.c,sub:'La cámara la leyó otra vez (bolsas juntas): no cuenta como repetida.'};  if(S.g[k]){S.rep[k]=(S.rep[k]||1)+1;pSet(f,S);psPub({a:'r',f,k,n:S.rep[k]});pintaPrepL();return{ok:false,tipo:'rep',txt:'REPETIDA · '+h.g.c,sub:'Ya se escaneó a las '+hh(S.g[k].t)+(S.g[k].u?' por '+S.g[k].u:'')+' ('+nm+'). Van '+S.rep[k]+' lecturas: revisa si hay dos etiquetas iguales.'}}
@@ -1361,6 +1377,19 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
  const kp=el('div','kp');[[tot,'guías · '+PL.length+(PL.length===1?' lote':' lotes')],[esc,'verificadas'],[tot-esc,'faltan']].forEach(([n,t])=>{const d=el('div');d.append(el('b',null,N(n)),document.createTextNode(t));kp.append(d)});P.append(kp);if(tot){const C=el('div','card'),rr=el('div','bar'),tt=el('div','t');tt.append(el('b',null,'Total del día'),el('b',null,N(esc)+' de '+N(tot)+' guías'));const tr=el('div','track');const fi=el('div','fill'+(esc>=tot?'':' a'));fi.style.width=(100*esc/tot)+'%';tr.append(fi);rr.append(tt,tr);C.append(rr);
   (RS.pq||[]).forEach(([p,[n,t]])=>{const r2=el('div','bar'),t2=el('div','t');t2.append(el('b',null,p),el('span',null,N(n)+' de '+N(t)+(n>=t?' ✓':' · faltan '+N(t-n))));const k2=el('div','track');const f2b=el('div','fill');f2b.style.width=(t?100*n/t:0)+'%';f2b.style.background=PQCOL[p]||'#6b7280';k2.append(f2b);r2.append(t2,k2);r2.style.marginTop='8px';C.append(r2)});P.append(C)}
  const bS=el('button','pri','Iniciar verificación');bS.style.cssText='width:100%;min-height:46px;font-size:14px';bS.disabled=!pend.length;bS.onclick=()=>escaner({titulo:'Verificación de salida · escanea cada guía',formatos:['code_128','code_39','qr_code'],onCode:prepScan,cands:()=>[...PIDX.keys()].map(gfull),alCerrar:()=>pintaPrep(),resumen:()=>resPrep().f,contador:()=>{const x=resPrep();return[x.V,x.T]}});P.append(bS);
+ {const F=f;const V=Object.values(POSP).filter(x=>x&&x.id);const hoyP=V.filter(x=>x.f===F&&x.sal!==F),otras=V.filter(x=>!x.sal&&x.f<F),aqui=V.filter(x=>x.sal===F&&x.f!==F);
+  const C=el('div','card');C.style.marginTop='10px';C.append(el('div','c','Guías pospuestas (falta producto)'));
+  const bp=el('button',null,'Posponer guías');bp.style.cssText='width:100%;margin:6px 0';
+  bp.onclick=()=>escaner({titulo:'Posponer · escanea las guías que NO salen hoy',formatos:['code_128','code_39','qr_code'],onCode:pospScan,cands:()=>[...PIDX.keys()].map(gfull),alCerrar:()=>{refrescaCx();pintaPrep()},resumen:()=>[['Pospuestas del '+fd2(F),String(Object.values(POSP).filter(x=>x&&x.f===F&&x.sal!==F).length),1]]});
+  C.append(bp,el('div','p','Escanea las guías que ya se despacharon pero no tienen producto. Salen de la salida de hoy y quedan esperando hasta el día que las agregues.'));
+  const fila=(x,bt,fn)=>{const r=el('div','bar'),t=el('div','t');t.append(el('span',null,x.c+(x.p?' · '+x.p:'')),el('b',null,(x.b||'')+(x.f!==F?' · '+fd2(x.f):'')));const b2=el('button','sm',bt);b2.onclick=async()=>{b2.disabled=true;try{await fn();await cargaPrep();pintaPrep()}catch(e){b2.disabled=false;alert('No se pudo: '+e.message)}};r.append(t,b2);return r};
+  if(hoyP.length){C.append(el('div','p','Pospuestas de este día: '+hoyP.length));hoyP.forEach(x=>C.append(fila(x,'Quitar (sí sale hoy)',()=>pospPut(x.id,null))))}
+  if(otras.length){const w=el('div','p',otras.length+(otras.length===1?' guía pospuesta de otro día espera':' guías pospuestas de otros días esperan')+'. Agrégalas cuando ya tengas el producto:');w.style.cssText='margin-top:8px;font-weight:600;color:var(--ink)';C.append(w);
+   const ta=el('button','pri','Agregar las '+otras.length+' a esta salida');ta.style.cssText='width:100%;margin:6px 0';ta.onclick=async()=>{ta.disabled=true;try{for(const x of otras)await pospPut(x.id,Object.assign({},x,{sal:F}));await cargaPrep();pintaPrep()}catch(e){ta.disabled=false;alert('No se pudo: '+e.message)}};C.append(ta);
+   otras.forEach(x=>C.append(fila(x,'Agregar',()=>pospPut(x.id,Object.assign({},x,{sal:F})))))}
+  if(aqui.length){C.append(el('div','p','Agregadas a esta salida (lote POSPUESTAS): '+aqui.length));aqui.forEach(x=>C.append(fila(x,'Sacar de esta salida',()=>{const y=Object.assign({},x);delete y.sal;return pospPut(x.id,y)})))}
+  if(!hoyP.length&&!otras.length&&!aqui.length)C.append(el('div','p','No hay guías pospuestas.'));
+  P.append(C)}
  const r=el('div','row');r.style.cssText='margin-top:8px;flex-wrap:nowrap';const inp=el('input');inp.placeholder='Escribe la guía o usa un lector';inp.autocomplete='off';const ad=el('button',null,'Agregar');ad.style.flex='0 0 auto';
  const m=el('p','msg');m.id='rpM';
  const go=async()=>{const v=inp.value.trim();if(!v)return;inp.value='';const z=await prepScan(v);const mm=$('rpM');if(mm){mm.textContent=(z.ok?'✓ ':'✗ ')+z.txt+' · '+z.sub;mm.style.color=z.ok?'var(--go)':'var(--stop)'}const i2=$('rpI');if(i2)i2.focus()};
@@ -1587,7 +1616,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 14:30 · 2.2';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 15:30 · 2.3';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
