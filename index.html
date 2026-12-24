@@ -1354,9 +1354,9 @@ const pintaPrepL=()=>{if(!ESC)pintaPrep()};
 async function pospScan(raw){const f=PFE||PF();let k=gk(raw);if(!PIDX.has(k)&&/^\d{2,8}$/.test(k)){const m=[...PIDX.keys()].filter(x=>x.endsWith(k));if(m.length===1)k=m[0];else if(m.length>1)return{ok:false,txt:k,sub:m.length+' guías terminan así: escribe más dígitos'}}
  let h=PIDX.get(k);
  /* 24/12: guías de días anteriores que siguen en bodega: si ya está pospuesta lo dice; si no, la busca en los lotes de los últimos 10 días */
- if(!h){const ya=Object.values(POSP).find(x=>x&&x.k===k&&x.sal!==f);if(ya)return{ok:true,dup:true,txt:'Ya estaba pospuesta · '+ya.c,sub:(ya.p||'')+' · '+nomPd(ya)};
+ if(!h){const ya=Object.values(POSP).find(x=>x&&x.k===k&&x.sal!==f);if(ya)return{ok:true,tipo:'rep',txt:'YA ESTABA POSPUESTA · '+ya.c,sub:(ya.p||'')+' · '+nomPd(ya)};
   const v0=await viejaGuia(k);if(!v0)return{ok:false,tipo:'fuera',txt:gfull(k),sub:'No está en los lotes de hoy ni de los últimos 10 días'};h=v0}
- if(pospFuera(h.g.id))return{ok:true,dup:true,txt:'Ya estaba pospuesta · '+h.g.c,sub:h.g.p||''};
+ if(pospFuera(h.g.id))return{ok:true,tipo:'rep',txt:'YA ESTABA POSPUESTA · '+h.g.c,sub:h.g.p||''};
  const x=POSP[h.g.id];let cq=h.g.q||'';if(!cq){try{const o=(typeof DES!=='undefined'?DES:[]).find(o=>o.id===h.g.id);cq=(o&&o.courierSnapshot&&o.courierSnapshot.name)||''}catch(e){}}if(!cq){try{const o=(await api('/orders/'+h.g.id)).data.orders[0];cq=(o.courierSnapshot||{}).name||''}catch(e){}}const v={id:h.g.id,k:h.g.k,c:h.g.c,lab:h.g.lab||'',q:cq,un:h.g.u||0,p:h.g.p||'',m:h.g.m||1,b:(x&&x.b)||(h.b.virtual?'':h.b.batchNumber||''),f:(x&&x.f)||h.dia||f,pd:f,t:Date.now(),u:UNOM||''};
  try{await pospPut(h.g.id,v)}catch(e){return{ok:false,txt:h.g.c,sub:'No se pudo guardar: '+e.message}}
  refrescaCx();try{logAcc('Pospuso la guía '+h.g.c+(h.g.p?' ('+h.g.p+')':''))}catch(e){}
@@ -1655,7 +1655,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='24/12 17:00 · 2.3f';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='24/12 17:05 · 2.3f';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
