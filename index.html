@@ -1339,7 +1339,9 @@ async function loadPosp(){try{const tp=await estTopic();if(!tp)return;const j=aw
 async function pospPut(id,v){const tp=await estTopic();if(!tp)throw new Error('falta el código de la impresora en este teléfono');const r=await fetch(FBE+'/s/'+tp+'/posp/'+id+'.json',v?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)}:{method:'DELETE'});if(!r.ok)throw new Error('HTTP '+r.status);if(v)POSP[id]=v;else delete POSP[id]}
 const pospFuera=id=>{const x=POSP[id];return!!x&&x.sal!==(PFE||PF())};
 window.POSPV=()=>POSP;window.pospCuenta=b=>Object.values(POSP).filter(x=>x&&!x.sal&&x.b===b).length;
-window.pospLoad=loadPosp;window.pospSacar=async(d,F)=>{const L=Object.values(POSP).filter(x=>x&&x.f===d&&!x.sal);for(const x of L)await pospPut(x.id,Object.assign({},x,{sal:F}));return L.length};
+/* 24/12: agregar a la salida en UNA sola escritura (antes iba guía por guía y si se cortaba quedaban algunas fuera: 92 de 100) */
+async function pospSalida(L,F){if(!L.length)return 0;const tp=await estTopic();if(!tp)throw new Error('falta el código de la impresora en este teléfono');const body={};L.forEach(x=>{body[x.id+'/sal']=F});let r;for(let t=0;t<3;t++){try{r=await fetch(FBE+'/s/'+tp+'/posp.json',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.ok)break}catch(e){}await new Promise(z=>setTimeout(z,1000))}if(!r||!r.ok)throw new Error('no se pudo guardar, revisa el internet e intenta otra vez');L.forEach(x=>{if(POSP[x.id])POSP[x.id].sal=F});return L.length}
+window.pospLoad=loadPosp;window.pospSacar=async(d,F)=>{await loadPosp();const L=Object.values(POSP).filter(x=>x&&x.f===d&&!x.sal);return pospSalida(L,F)};
 setTimeout(()=>loadPosp().then(()=>{try{if(typeof salidas==='function')salidas()}catch(e){}}),2500);setInterval(()=>{if(document.visibilityState==='visible')loadPosp()},120000);
 async function cargaPrep(){const f=PFE=PF();const ls=await lotesDe(f);
  await Promise.all(ls.map(async b=>{if(LOTC.has(b.id))return;const x=(await api('/batches/'+b.id)).data;LOTC.set(b.id,{b,all:(x.orders||[]).filter(o=>o.shipmentNumber).map(o=>({id:o.id,k:gk(o.shipmentNumber),c:o.shipmentNumber,lab:o.labelUrl||'',q:(o.courierSnapshot&&o.courierSnapshot.name)||(o.courier&&o.courier.name)||'',u:(o.lines||[]).reduce((s,l)=>s+(l.quantity||0),0),p:(o.lines||[]).map(l=>l.quantity+'× '+l.productName).join(', '),m:new Set((o.lines||[]).map(l=>String(l.productName||'').trim().toLowerCase())).size})),gs:[]})}));
@@ -1406,10 +1408,10 @@ function pintaPrep(res){const P=$('rPrep');if(P.hidden)return;refrescaCx();const
   const bp=el('button',null,hoyP.length?'Posponer más guías':'Posponer guías (no hay producto)');bp.style.cssText='width:100%;margin:6px 0';
   bp.onclick=()=>escaner({titulo:'Posponer · escanea las guías que NO salen hoy',formatos:['code_128','code_39','qr_code'],onCode:pospScan,cands:()=>[...PIDX.keys()].map(gfull),alCerrar:()=>{refrescaCx();pintaPrep();const n=Object.values(POSP).filter(x=>x&&x.f===F&&x.sal!==F).length;if(n)alert('Guardado: '+n+(n===1?' guía queda':' guías quedan')+' en el '+nomLP(F)+'.\n\nNo salen hoy. El día que tengas el producto, en Preparar salida toca «Agregar a esta salida».')},resumen:()=>[[nomLP(F),String(Object.values(POSP).filter(x=>x&&x.f===F&&x.sal!==F).length)+' guías',1]]});
   C.append(bp);
-  if(hoyP.length){const sh0=act('Sí sale hoy: preparar su salida',async()=>{if(!confirm('¿Ya tienes el producto? Las '+hoyP.length+' guías vuelven a la salida de hoy.'))throw new Error('cancelado');for(const x of hoyP)await pospPut(x.id,Object.assign({},x,{sal:F}))},'pri');const qa=el('button','sm','Sacar una guía del lote pendiente');qa.onclick=async()=>{const g=(prompt('Escribe la guía que SÍ sale hoy:')||'').trim();if(!g)return;const k=gk(g);const x=hoyP.find(y=>y.k===k||y.c===g||y.k.endsWith(k));if(!x)return alert('Esa guía no está en el lote pendiente');try{await pospPut(x.id,null);await cargaPrep();pintaPrep()}catch(e){alert('No se pudo: '+e.message)}};
+  if(hoyP.length){const sh0=act('Sí sale hoy: preparar su salida',async()=>{if(!confirm('¿Ya tienes el producto? Las '+hoyP.length+' guías vuelven a la salida de hoy.'))throw new Error('cancelado');await pospSalida(hoyP,F)},'pri');const qa=el('button','sm','Sacar una guía del lote pendiente');qa.onclick=async()=>{const g=(prompt('Escribe la guía que SÍ sale hoy:')||'').trim();if(!g)return;const k=gk(g);const x=hoyP.find(y=>y.k===k||y.c===g||y.k.endsWith(k));if(!x)return alert('Esa guía no está en el lote pendiente');try{await pospPut(x.id,null);await cargaPrep();pintaPrep()}catch(e){alert('No se pudo: '+e.message)}};
    C.append(lote(nomLP(F),hoyP,'Guardado · no sale hoy · no se crea en Drop',[sh0,qa]))}
   const grp={};otras.forEach(x=>(grp[x.f]=grp[x.f]||[]).push(x));
-  Object.keys(grp).sort().forEach(d=>{const L=grp[d];C.append(lote(nomLP(d),L,'Espera producto desde el '+fd2(d),[act('Agregar a esta salida',async()=>{for(const x of L)await pospPut(x.id,Object.assign({},x,{sal:F}))},'pri')]))});
+  Object.keys(grp).sort().forEach(d=>{const L=grp[d];C.append(lote(nomLP(d),L,'Espera producto desde el '+fd2(d),[act('Agregar a esta salida',()=>pospSalida(L,F),'pri')]))});
   P.append(C)}
  const r=el('div','row');r.style.cssText='margin-top:8px;flex-wrap:nowrap';const inp=el('input');inp.placeholder='Escribe la guía o usa un lector';inp.autocomplete='off';const ad=el('button',null,'Agregar');ad.style.flex='0 0 auto';
  const m=el('p','msg');m.id='rpM';
@@ -1637,7 +1639,7 @@ else{/* 14/12: un telefono sin enlace de colaborador ya NO es administrador auto
   if(!pinAdm){uOv('Esta app es privada. Abre el enlace de acceso que te mandó el administrador.');return}
   uOv('Esta app es privada. Si eres colaborador, abre el enlace de acceso que te mandó el administrador. Si eres el administrador, escribe tu PIN de administrador:',async p=>{if(await hx('adm:'+p)!==pinAdm)return false;try{localStorage.setItem('admOk','si')}catch(e){}uOvOff();uPanel();try{carga()}catch(e){}return true})})()}
 /* ---------- escaneos de salida compartidos entre teléfonos ---------- */
-const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='23/12 17:55 · 2.3d';
+const PSY={topic:null,since:'12h',run:false,ult:0};const APPV='24/12 12:20 · 2.3e';
 /* ---------- 22/12 · 2.0: Estado del sistema, nombre por teléfono y versión mínima ----------
    Firebase /s/<topic>-est: pc = latido de la PC (imprimir.ps1, cada minuto) · d/<devId> = cada teléfono (cada 5 min) · min = versión mínima. */
 const APPN=2026122302;window.APPV=APPV;window.APPN=APPN;
